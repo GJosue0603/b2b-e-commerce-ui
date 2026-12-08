@@ -15,3 +15,7 @@ export interface ApiCart {
 export interface ApiCartItemRequest {
   readonly cantidad: number
 }
+
+export interface ApiNewCartItemRequest extends ApiCartItemRequest {
+  readonly productoId: string
+}

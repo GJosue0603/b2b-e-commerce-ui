@@ -55,16 +55,33 @@ describe('servicio HTTP del carrito', () => {
     )
   })
 
-  it('envía PUT con la cantidad total deseada', async () => {
+  it('envía POST para un ítem nuevo y devuelve el carrito del 201', async () => {
+    const { api, calls } = createTestApi(jsonResponse(apiCart, 201))
+    const productId = apiCart.items[0]!.productoId
+
+    await expect(api.addItem(productId, 2)).resolves.toEqual(apiCart)
+    expect(calls[0]?.input).toBe('/v1/carrito/items')
+    expect(calls[0]?.init?.method).toBe('POST')
+    expect(calls[0]?.init?.body).toBe(JSON.stringify({ productoId: productId, cantidad: 2 }))
+    expect(new Headers(calls[0]?.init?.headers).get('Authorization')).toBe('Bearer cart-test-token')
+  })
+
+  it('valida el carrito devuelto al agregar un producto', async () => {
+    const { api } = createTestApi(jsonResponse({ items: [] }, 201))
+
+    await expect(api.addItem(apiCart.items[0]!.productoId, 1)).rejects.toThrow('carrito inválido')
+  })
+
+  it.each([2, 3])('envía PUT con la cantidad final %s', async (quantity) => {
     const { api, calls } = createTestApi(jsonResponse(apiCart))
 
-    await api.setItemQuantity('65f012345678901234567890', 5)
+    await api.setItemQuantity('65f012345678901234567890', quantity)
 
     expect(calls[0]?.input).toBe(
       '/v1/carrito/items/65f012345678901234567890',
     )
     expect(calls[0]?.init?.method).toBe('PUT')
-    expect(calls[0]?.init?.body).toBe(JSON.stringify({ cantidad: 5 }))
+    expect(calls[0]?.init?.body).toBe(JSON.stringify({ cantidad: quantity }))
   })
 
   it('elimina un item y devuelve el nuevo carrito del servidor', async () => {
@@ -80,8 +97,8 @@ describe('servicio HTTP del carrito', () => {
     )
   })
 
-  it('vacía el carrito aceptando la respuesta 204 sin contenido', async () => {
-    const { api, calls } = createTestApi(new Response(null, { status: 204 }))
+  it('vacía el carrito aceptando el mensaje del servidor en el 200', async () => {
+    const { api, calls } = createTestApi(jsonResponse('El carrito se vació correctamente.'))
 
     await expect(api.clearCart()).resolves.toBeUndefined()
     expect(calls[0]?.init?.method).toBe('DELETE')

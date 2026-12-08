@@ -26,6 +26,7 @@ export interface CartContextValue {
   readonly items: readonly ItemCarrito[]
   readonly mode: CartDataMode
   readonly mutationPending: boolean
+  readonly refresh?: () => Promise<CartMutationResult>
   readonly removeItem: (productId: EntityId) => Promise<CartMutationResult>
   readonly serverCart: ApiCart | null
   readonly status: CartStatus

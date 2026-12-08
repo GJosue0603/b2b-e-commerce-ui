@@ -18,12 +18,19 @@ export interface CartPageProps {
 export function CartPage({ accreditation }: CartPageProps) {
   const cart = useCart()
   const productsState = useCartProducts()
-  const [clearError, setClearError] = useState('')
+  const [actionError, setActionError] = useState<{ title: string; message: string }>()
 
   const handleClear = async () => {
-    setClearError('')
+    setActionError(undefined)
     const result = await cart.clear()
-    if (!result.ok) setClearError(result.message)
+    if (!result.ok) setActionError({ title: 'No se pudo vaciar el carrito', message: result.message })
+  }
+
+  const handleRefresh = async () => {
+    if (!cart.refresh) return
+    setActionError(undefined)
+    const result = await cart.refresh()
+    if (!result.ok) setActionError({ title: 'No se pudo actualizar el carrito', message: result.message })
   }
 
   if (cart.status === 'unauthenticated') {
@@ -83,6 +90,11 @@ export function CartPage({ accreditation }: CartPageProps) {
           <h1>Tu carrito</h1>
         </div>
         <div className="cart-page__actions">
+          {cart.refresh && (
+            <Button disabled={cart.mutationPending} onClick={() => void handleRefresh()} size="sm" variant="secondary">
+              Actualizar carrito
+            </Button>
+          )}
           {lines.length > 0 && (
             <Button
               disabled={cart.mutationPending}
@@ -100,8 +112,8 @@ export function CartPage({ accreditation }: CartPageProps) {
         </div>
       </header>
 
-      {clearError && (
-        <Notification title="No se pudo vaciar el carrito" variant="danger" message={clearError} />
+      {actionError && (
+        <Notification title={actionError.title} variant="danger" message={actionError.message} />
       )}
 
       {lines.length === 0 ? (
