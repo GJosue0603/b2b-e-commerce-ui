@@ -29,6 +29,63 @@ afterEach(() => {
 })
 
 describe('flujo PyME en modo API', () => {
+  it.each([true, false])('permite aprobar desde el modal con PDF disponible: %s', async (hasPdf) => {
+    enableApiSession('ADMINISTRADOR')
+    const id = '507f1f77bcf86cd799439011'
+    const date = '2026-12-08T00:00:00Z'
+    const request = {
+      id, nombreEmpresa: 'Nexo Café', identificacionEmpresa: '3-101',
+      estado: 'Pendiente', fechaCreacion: date, fechaModificacion: date,
+    }
+    const approved = { ...request, estado: 'Aprobada' }
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({
+        items: [request], cantidadTotalDeItems: 1, numeroDePagina: 1, cantidadPorPagina: 10, totalDePaginas: 1,
+      }))
+      .mockResolvedValueOnce(jsonResponse(request))
+      .mockResolvedValueOnce(hasPdf
+        ? new Response('%PDF-demo', { headers: { 'Content-Type': 'application/pdf' } })
+        : jsonResponse('No se encontró la constancia PYME.', 404))
+      .mockResolvedValueOnce(jsonResponse(approved))
+      .mockResolvedValueOnce(jsonResponse({
+        items: [approved], cantidadTotalDeItems: 1, numeroDePagina: 1, cantidadPorPagina: 10, totalDePaginas: 1,
+      }))
+      .mockResolvedValueOnce(jsonResponse(approved))
+      .mockResolvedValueOnce(jsonResponse('No se encontró la constancia PYME.', 404))
+    vi.stubGlobal('fetch', fetcher)
+    const user = userEvent.setup()
+    const { router } = renderTestApp('/admin/acreditaciones')
+
+    await user.click(await screen.findByRole('button', { name: 'Revisar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Expediente de acreditación PYME' })
+    expect(await within(dialog).findByText('Nexo Café')).toBeVisible()
+    if (hasPdf) {
+      expect(await within(dialog).findByRole('button', { name: 'Descargar constancia PDF' })).toBeVisible()
+    } else {
+      await waitFor(() => expect(fetcher.mock.calls[2]?.[0]).toBe(`/v1/solicitudes-pyme/${id}/constancia`))
+      expect(within(dialog).queryByRole('button', { name: 'Descargar constancia PDF' })).toBeNull()
+    }
+    expect(router.state.location.pathname).toBe('/admin/acreditaciones')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Aceptar' }))
+    expect(await within(dialog).findByText('La solicitud fue aprobada correctamente.')).toBeVisible()
+    expect(within(dialog).queryByRole('heading', { name: 'Decisión administrativa' })).toBeNull()
+    expect(fetcher.mock.calls[3]).toEqual([
+      `/v1/solicitudes-pyme/${id}/resolucion`,
+      expect.objectContaining({ method: 'PUT', body: '{"estado":"Aprobada"}' }),
+    ])
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar expediente' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByRole('button', { name: 'Ver ficha' })).toBeVisible()
+    expect(screen.getByRole('cell', { name: 'Aprobada' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Ver ficha' }))
+    expect(await within(dialog).findByText('Aprobada')).toBeVisible()
+    expect(within(dialog).getByText('Nexo Café')).toBeVisible()
+    expect(within(dialog).queryByRole('heading', { name: 'Decisión administrativa' })).toBeNull()
+  })
+
   it('filtra al elegir el estado y busca en sus páginas al escribir', async () => {
     enableApiSession('ADMINISTRADOR')
     const date = '2026-12-08T00:00:00Z'
@@ -179,19 +236,20 @@ describe('flujo PyME en modo API', () => {
     const request = { id: '507f1f77bcf86cd799439011', nombreEmpresa: 'Nexo Café', identificacionEmpresa: '3-101', observaciones: null, estado: 'Pendiente', motivoRechazo: null, fechaCreacion: '2026-12-08T00:00:00Z', fechaModificacion: '2026-12-08T00:00:00Z' }
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(jsonResponse(request))
+      .mockResolvedValueOnce(jsonResponse('No se encontró la constancia PYME.', 404))
       .mockResolvedValueOnce(jsonResponse({ ...request, estado: 'Rechazada', motivoRechazo: 'Documento vencido' }))
     vi.stubGlobal('fetch', fetcher)
     const user = userEvent.setup()
     renderTestApp(`/admin/acreditaciones/${request.id}`)
 
-    await user.click(await screen.findByRole('button', { name: 'Rechazar solicitud' }))
+    await user.click(await screen.findByRole('button', { name: 'Rechazar' }))
     expect(screen.getByText('El motivo de rechazo es obligatorio.')).toBeVisible()
-    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledTimes(2)
     await user.type(screen.getByLabelText(/Motivo de rechazo/), 'Documento vencido')
-    await user.click(screen.getByRole('button', { name: 'Rechazar solicitud' }))
+    await user.click(screen.getByRole('button', { name: 'Rechazar' }))
 
     expect(await screen.findByText('La solicitud fue rechazada correctamente.')).toBeVisible()
-    const [, init] = fetcher.mock.calls[1]!
+    const [, init] = fetcher.mock.calls[2]!
     expect(init?.body).toBe('{"estado":"Rechazada","motivoRechazo":"Documento vencido"}')
     expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${token}`)
   })

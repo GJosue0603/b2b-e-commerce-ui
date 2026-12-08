@@ -4,10 +4,11 @@ import { paths } from '../../../app/router/paths'
 import { useAppServices } from '../../../app/services'
 import type { SolicitudPyme, Usuario } from '../../../domain'
 import { FilterIcon, SearchIcon } from '../../../shared/navigation/StoreIcons'
-import { Alert, Badge, Button, KpiCard, Skeleton, TablePagination, TextField } from '../../../shared/ui'
+import { Alert, Badge, Button, KpiCard, Modal, Skeleton, TablePagination, TextField } from '../../../shared/ui'
 import { pymeApi, type ApiPage, type ApiPymeListQuery, type ApiPymeRequest, type ApiPymeRequestStatus } from '../../../api/services'
 import { getPymeErrorMessage } from '../../accreditation/api-accreditation'
 import { useAuth } from '../../auth/state'
+import { ApiAdminAccreditationDetail } from './AdminAccreditationDetailPage'
 import { formatAdminDate } from './admin-utils'
 import './admin-pages.css'
 
@@ -214,6 +215,7 @@ async function searchRequests(filters: ApiPymeListQuery, query: string, signal: 
 
 function ApiAdminAccreditationsPage() {
   const [page, setPage] = useState(1)
+  const [reviewId, setReviewId] = useState<string>()
   const [draftQuery, setDraftQuery] = useState('')
   const [filters, setFilters] = useState<{ status: ApiPymeRequestStatus | ''; query: string }>({ status: '', query: '' })
   const [response, setResponse] = useState<{
@@ -244,7 +246,10 @@ function ApiAdminAccreditationsPage() {
         const data = filters.query
           ? await searchRequests(params, filters.query, signal)
           : await pymeApi.list({ ...params, numeroDePagina: apiPage, cantidadPorPagina: pageSize }, signal)
-        if (!signal.aborted) setResponse({ filters, page: apiPage, data })
+        if (signal.aborted) return
+        const lastPage = Math.max(1, Array.isArray(data) ? Math.ceil(data.length / pageSize) : data.totalDePaginas)
+        setPage((currentPage) => Math.min(currentPage, lastPage))
+        setResponse({ filters, page: apiPage, data })
       } catch (reason) {
         if (!signal.aborted) {
           setResponse({ filters, page: apiPage, error: getPymeErrorMessage(reason, 'No fue posible cargar las solicitudes.') })
@@ -298,10 +303,44 @@ function ApiAdminAccreditationsPage() {
       {!loading && !error && result?.items.length === 0 && <Alert title="Sin solicitudes">No hay solicitudes que coincidan con los criterios aplicados.</Alert>}
       {!loading && !error && result && result.items.length > 0 && <>
         <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Expediente</th><th>Empresa</th><th>Fecha</th><th>Estado</th><th>Dictamen</th></tr></thead><tbody>
-          {result.items.map((request) => request.id && <tr key={request.id}><td><Link to={paths.adminAccreditationDetail(request.id)}>{request.id}</Link></td><td><strong>{request.nombreEmpresa}</strong><small>{request.identificacionEmpresa}</small></td><td>{formatAdminDate(request.fechaCreacion)}</td><td><Badge variant={apiStatusVariants[request.estado]}>{request.estado}</Badge></td><td><Link className="admin-table__action" to={paths.adminAccreditationDetail(request.id)}>{request.estado === 'Pendiente' ? 'Revisar' : 'Ver ficha'}</Link></td></tr>)}
+          {result.items.map((request) => {
+            const id = request.id
+            if (!id) return null
+
+            return (
+              <tr key={id}>
+                <td><Link to={paths.adminAccreditationDetail(id)}>{id}</Link></td>
+                <td><strong>{request.nombreEmpresa}</strong><small>{request.identificacionEmpresa}</small></td>
+                <td>{formatAdminDate(request.fechaCreacion)}</td>
+                <td><Badge variant={apiStatusVariants[request.estado]}>{request.estado}</Badge></td>
+                <td>
+                  <Button aria-haspopup="dialog" onClick={() => setReviewId(id)} size="sm">
+                    {request.estado === 'Pendiente' ? 'Revisar' : 'Ver ficha'}
+                  </Button>
+                </td>
+              </tr>
+            )
+          })}
         </tbody></table></div>
         <TablePagination currentPage={result.numeroDePagina} disabled={loading} itemLabel="solicitudes" label="Paginación de solicitudes" onPageChange={setPage} pageSize={result.cantidadPorPagina} totalItems={result.cantidadTotalDeItems} totalPages={result.totalDePaginas} />
       </>}
+      <Modal
+        className="accreditation-request-modal admin-accreditation-modal"
+        closeLabel="Cerrar expediente"
+        onClose={() => setReviewId(undefined)}
+        open={Boolean(reviewId)}
+        size="lg"
+        title="Expediente de acreditación PYME"
+      >
+        {reviewId && (
+          <ApiAdminAccreditationDetail
+            inModal
+            key={reviewId}
+            onResolved={() => setFilters((currentFilters) => ({ ...currentFilters }))}
+            requestId={reviewId}
+          />
+        )}
+      </Modal>
     </section>
   )
 }

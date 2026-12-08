@@ -6,12 +6,10 @@ import '../pages/accreditation-page.css'
 const variants = { Aprobada: 'success', Pendiente: 'warning', Rechazada: 'danger' } as const
 
 export function ApiAccreditationRequestDetail({
-  downloading = false,
   inModal = false,
   onDownload,
   request,
 }: {
-  readonly downloading?: boolean
   readonly inModal?: boolean
   readonly onDownload?: () => void
   readonly request: ApiPymeRequest
@@ -39,7 +37,7 @@ export function ApiAccreditationRequestDetail({
       </dl>
       {request.estado === 'Rechazada' && <p className="accreditation-status-card__reason">Motivo de rechazo: {request.motivoRechazo || 'No indicado'}</p>}
       {onDownload && (
-        <Button disabled={downloading} loading={downloading} onClick={onDownload} size="sm" variant="secondary">
+        <Button onClick={onDownload} size="sm" variant="secondary">
           Descargar constancia PDF
         </Button>
       )}

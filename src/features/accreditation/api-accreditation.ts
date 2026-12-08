@@ -11,8 +11,14 @@ export function getPymeErrorMessage(reason: unknown, fallback = 'No fue posible 
   return reason instanceof Error ? reason.message : fallback
 }
 
-export async function downloadPymeCertificate(id: string): Promise<void> {
-  savePymeCertificate(id, await pymeApi.downloadCertificate(id))
+export async function getAvailablePymeCertificate(id: string, signal: AbortSignal): Promise<Blob | undefined> {
+  try {
+    const pdf = await pymeApi.downloadCertificate(id, signal)
+    return pdf?.size && pdf.type === 'application/pdf' ? pdf : undefined
+  } catch (error) {
+    if (error instanceof ApiHttpError && error.status === 404) return undefined
+    throw error
+  }
 }
 
 export function savePymeCertificate(id: string, blob: Blob): void {

@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ApiHttpError } from '../../../api/http-client'
 import { pymeApi, type ApiPymeRequest } from '../../../api/services'
 import { Alert, Button, Skeleton } from '../../../shared/ui'
 import type { AsyncState } from '../../../services'
-import { getPymeErrorMessage, savePymeCertificate } from '../api-accreditation'
+import { getAvailablePymeCertificate, getPymeErrorMessage, savePymeCertificate } from '../api-accreditation'
 import { ApiAccreditationRequestDetail } from './ApiAccreditationRequestDetail'
 
 type CertificateState = 'checking' | 'unavailable' | Blob
@@ -30,16 +29,14 @@ export function AccreditationRequestModalContent({ requestId }: { readonly reque
       }
 
       try {
-        const pdf = await pymeApi.downloadCertificate(requestId, signal)
+        const pdf = await getAvailablePymeCertificate(requestId, signal)
         if (!signal.aborted) {
-          setCertificate(pdf?.size && pdf.type === 'application/pdf' ? pdf : 'unavailable')
+          setCertificate(pdf ?? 'unavailable')
         }
       } catch (error) {
         if (signal.aborted) return
         setCertificate('unavailable')
-        if (!(error instanceof ApiHttpError && error.status === 404)) {
-          setCertificateError(getPymeErrorMessage(error, 'No fue posible consultar la constancia.'))
-        }
+        setCertificateError(getPymeErrorMessage(error, 'No fue posible consultar la constancia.'))
       }
     }
 

@@ -8,7 +8,7 @@ import { Textarea } from '../../../shared/ui'
 import { useAuth } from '../../auth/state'
 import { pymeApi, type ApiPymeRequest } from '../../../api/services'
 import { ApiAccreditationRequestDetail } from '../../accreditation/components'
-import { downloadPymeCertificate, getPymeErrorMessage } from '../../accreditation/api-accreditation'
+import { getAvailablePymeCertificate, getPymeErrorMessage, savePymeCertificate } from '../../accreditation/api-accreditation'
 import { formatAdminDate } from './admin-utils'
 import './admin-pages.css'
 
@@ -35,7 +35,9 @@ export function AdminAccreditationDetailPage() {
   }, [authMode, pyme, requestId, users])
 
   if (authMode === 'api') {
-    return <ApiAdminAccreditationDetailPage requestId={requestId} />
+    return requestId
+      ? <ApiAdminAccreditationDetail key={requestId} requestId={requestId} />
+      : <EmptyState action={<Link to={routePatterns.adminAccreditations}>Volver a solicitudes</Link>} description="El identificador del expediente no es válido." title="Expediente no encontrado" />
   }
   if (loading) return <Skeleton height="30rem" />
   if (!request) return <EmptyState action={<Link to={routePatterns.adminAccreditations}>Volver a solicitudes</Link>} description="La solicitud indicada no existe en los datos demostrativos." title="Expediente no encontrado" />
@@ -93,28 +95,54 @@ export function AdminAccreditationDetailPage() {
   )
 }
 
-function ApiAdminAccreditationDetailPage({ requestId }: { readonly requestId?: string }) {
+export function ApiAdminAccreditationDetail({
+  inModal = false,
+  onResolved,
+  requestId,
+}: {
+  readonly inModal?: boolean
+  readonly onResolved?: () => void
+  readonly requestId: string
+}) {
   const [request, setRequest] = useState<ApiPymeRequest>()
   const [loading, setLoading] = useState(true)
   const [resolving, setResolving] = useState(false)
-  const [downloading, setDownloading] = useState(false)
+  const [certificate, setCertificate] = useState<Blob>()
+  const [certificateError, setCertificateError] = useState('')
   const [reason, setReason] = useState('')
   const [reasonError, setReasonError] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
   useEffect(() => {
-    if (!requestId) return
-    let active = true
-    void pymeApi.getById(requestId)
-      .then((value) => { if (active) setRequest(value) })
-      .catch((cause) => { if (active) setError(getPymeErrorMessage(cause, 'No fue posible consultar el expediente.')) })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
+    const controller = new AbortController()
+    const { signal } = controller
+    async function load() {
+      try {
+        const value = await pymeApi.getById(requestId, signal)
+        if (signal.aborted) return
+        setRequest(value)
+      } catch (cause) {
+        if (!signal.aborted) setError(getPymeErrorMessage(cause, 'No fue posible consultar el expediente.'))
+        return
+      } finally {
+        if (!signal.aborted) setLoading(false)
+      }
+
+      try {
+        const pdf = await getAvailablePymeCertificate(requestId, signal)
+        if (!signal.aborted) setCertificate(pdf)
+      } catch (cause) {
+        if (!signal.aborted) setCertificateError(getPymeErrorMessage(cause, 'No fue posible consultar la constancia.'))
+      }
+    }
+
+    void load()
+    return () => controller.abort()
   }, [requestId])
 
   const resolve = async (estado: 'Aprobada' | 'Rechazada') => {
-    if (!requestId || resolving) return
+    if (resolving) return
     const motivoRechazo = reason.trim()
     if (estado === 'Rechazada' && !motivoRechazo) {
       setReasonError('El motivo de rechazo es obligatorio.')
@@ -128,6 +156,7 @@ function ApiAdminAccreditationDetailPage({ requestId }: { readonly requestId?: s
       const updated = await pymeApi.resolve(requestId, { estado, ...(estado === 'Rechazada' ? { motivoRechazo } : {}) })
       setRequest(updated)
       setSuccess(`La solicitud fue ${estado === 'Aprobada' ? 'aprobada' : 'rechazada'} correctamente.`)
+      onResolved?.()
     } catch (cause) {
       setError(getPymeErrorMessage(cause, 'No fue posible registrar el dictamen.'))
     } finally {
@@ -135,34 +164,45 @@ function ApiAdminAccreditationDetailPage({ requestId }: { readonly requestId?: s
     }
   }
 
-  const download = async () => {
-    if (!requestId || downloading) return
-    setDownloading(true)
-    setError('')
-    try { await downloadPymeCertificate(requestId) }
-    catch (cause) { setError(getPymeErrorMessage(cause, 'No fue posible descargar la constancia.')) }
-    finally { setDownloading(false) }
-  }
+  if (loading) return <Skeleton label="Cargando expediente" lines={5} />
 
-  if (loading) return <Skeleton height="30rem" />
-  if (!requestId || (!request && !error)) return <EmptyState action={<Link to={routePatterns.adminAccreditations}>Volver a solicitudes</Link>} description="El identificador del expediente no es válido." title="Expediente no encontrado" />
+  const showDecision = !inModal || request?.estado !== 'Aprobada'
 
   return (
     <section className="admin-page">
-      <header className="admin-page__header admin-page__header--detail"><div><h1 aria-label="Revisar solicitud PYME" className="dashboard-page-title">Expediente #{requestId}</h1><Link to={routePatterns.adminAccreditations}>Volver a solicitudes</Link></div></header>
+      {!inModal && (
+        <header className="admin-page__header admin-page__header--detail">
+          <div>
+            <h1 aria-label="Revisar solicitud PYME" className="dashboard-page-title">Expediente #{requestId}</h1>
+            <Link to={routePatterns.adminAccreditations}>Volver a solicitudes</Link>
+          </div>
+        </header>
+      )}
       {error && <Alert title="No se pudo completar la operación" variant="danger">{error}</Alert>}
       {success && <Alert title="Dictamen registrado" variant="success">{success}</Alert>}
-      {request && <div className="admin-detail-layout">
-        <div className="admin-detail-main"><ApiAccreditationRequestDetail downloading={downloading} onDownload={() => void download()} request={request} /></div>
-        <aside className="admin-panel admin-decision-panel">
+      {certificateError && <Alert variant="warning">{certificateError}</Alert>}
+      {request && <div className={showDecision ? 'admin-detail-layout' : undefined}>
+        <div className="admin-detail-main">
+          <ApiAccreditationRequestDetail
+            inModal={inModal}
+            onDownload={certificate ? () => savePymeCertificate(requestId, certificate) : undefined}
+            request={request}
+          />
+        </div>
+        {showDecision && <aside className="admin-panel admin-decision-panel">
           <h2>Decisión administrativa</h2>
           {request.estado === 'Pendiente' ? <>
-            <p>La aprobación y la vigencia de la acreditación son conceptos distintos. Este expediente solo expone el estado de la solicitud.</p>
-            <Textarea disabled={resolving} error={reasonError} label="Motivo de rechazo" onChange={(event) => setReason(event.currentTarget.value)} required value={reason} />
-            <Button disabled={resolving} loading={resolving} onClick={() => void resolve('Aprobada')} variant="primary">Aprobar solicitud</Button>
-            <Button disabled={resolving} loading={resolving} onClick={() => void resolve('Rechazada')} variant="danger">Rechazar solicitud</Button>
+            <Textarea disabled={resolving} error={reasonError} label="Motivo de rechazo" hint="Obligatorio para rechazar." onChange={(event) => setReason(event.currentTarget.value)} rows={3} value={reason} />
+            <div className="admin-decision-actions">
+              <Button disabled={resolving} loading={resolving} onClick={() => void resolve('Aprobada')} variant="primary">
+                <span aria-hidden="true">✓</span> Aceptar
+              </Button>
+              <Button disabled={resolving} loading={resolving} onClick={() => void resolve('Rechazada')} variant="danger">
+                <span aria-hidden="true">×</span> Rechazar
+              </Button>
+            </div>
           </> : <Alert title="Solicitud resuelta">Esta solicitud ya tiene un dictamen y no admite otra resolución.</Alert>}
-        </aside>
+        </aside>}
       </div>}
     </section>
   )
