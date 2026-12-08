@@ -297,12 +297,67 @@
   white-space: nowrap;
 }
 
+.accreditation-history td small {
+  display: block;
+  max-width: 26rem;
+  margin-block-start: 0.35rem;
+  color: var(--color-danger);
+  white-space: normal;
+}
+
+.api-accreditation-detail {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.api-accreditation-detail > header {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.api-accreditation-detail h2,
+.api-accreditation-detail p {
+  margin: 0;
+}
+
+.api-accreditation-detail dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.api-accreditation-detail dl > div {
+  display: grid;
+  gap: 0.25rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+}
+
+.api-accreditation-detail dt {
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+  font-size: 0.75rem;
+}
+
+.api-accreditation-detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
 @media (max-width: 48rem) {
   .accreditation-page__layout,
   .accreditation-steps,
   .accreditation-status-summary,
   .accreditation-request-form__row,
   .accreditation-status-card__details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .api-accreditation-detail dl {
     grid-template-columns: minmax(0, 1fr);
   }
 

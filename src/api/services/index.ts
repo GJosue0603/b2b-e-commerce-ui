@@ -10,6 +10,7 @@ export {
   type AuthApi,
 } from './auth/auth-api'
 export { cartApi, createCartApi } from './cart/cart-api'
+export * from './pyme'
 export type {
   ApiEmailVerificationRequest,
   ApiLoginRequest,

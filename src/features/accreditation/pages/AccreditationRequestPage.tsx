@@ -9,6 +9,8 @@ import {
   type AccreditationRequestValues,
 } from '../components'
 import { useAuth } from '../../auth/state'
+import { pymeApi } from '../../../api/services'
+import { getPymeErrorMessage } from '../api-accreditation'
 import './accreditation-page.css'
 
 export function AccreditationRequestPage() {
@@ -20,29 +22,27 @@ export function AccreditationRequestPage() {
   const [submitError, setSubmitError] = useState('')
 
   const submitRequest = async (values: AccreditationRequestValues) => {
-    if (!user || authMode === 'api') return
+    if (!user || loading) return
     setLoading(true)
     setSubmitError('')
     try {
-      const request = await pyme.submitRequest({
-        actividadEconomica: values.actividadEconomica,
-        documentos: values.documentos.map(
-          (file) => `local-demo://${encodeURIComponent(file.name)}`,
-        ),
-        identificacionNegocio: values.identificacionNegocio,
-        nombreComercial: values.nombreComercial,
-        usuarioId: user.id,
-      })
-      await retry()
+      const request = authMode === 'api'
+        ? await pymeApi.create(values)
+        : await pyme.submitRequest({
+            actividadEconomica: values.observaciones || 'No indicada',
+            documentos: [`local-demo://${encodeURIComponent(values.constancia.name)}`],
+            identificacionNegocio: values.identificacionEmpresa,
+            nombreComercial: values.nombreEmpresa,
+            usuarioId: user.id,
+          })
+      if (authMode === 'demo') await retry()
       navigate(routePatterns.accreditationStatus, {
         replace: true,
         state: { submittedRequestId: request.id },
       })
     } catch (reason) {
       setSubmitError(
-        reason instanceof Error
-          ? reason.message
-          : 'No fue posible registrar la solicitud demostrativa.',
+        getPymeErrorMessage(reason, 'No fue posible registrar la solicitud.'),
       )
     } finally {
       setLoading(false)
@@ -55,10 +55,15 @@ export function AccreditationRequestPage() {
         <header className="accreditation-page__header">
           <h1>Solicitar acreditación PYME o MicroPYME</h1>
         </header>
-        <Alert title="Acreditación solo demostrativa" variant="info">
-          El backend aún no tiene endpoints de acreditación. No se mostrarán ni
-          guardarán solicitudes simuladas junto a una sesión API.
+        <Alert title="Antes de enviar" variant="info">
+          Adjunta una constancia PDF menor o igual a 10 000 000 bytes. Solo
+          puedes mantener una solicitud pendiente y no puedes solicitar si ya
+          tienes una acreditación vigente.
         </Alert>
+        <section className="accreditation-card" aria-labelledby="request-form-title">
+          <h2 id="request-form-title">Datos de la empresa</h2>
+          <AccreditationRequestForm apiMode loading={loading} onSubmit={submitRequest} submitError={submitError} />
+        </section>
       </div>
     )
   }
@@ -80,11 +85,11 @@ export function AccreditationRequestPage() {
       </header>
       <Alert title="Importante" variant="info">
         Enviar una solicitud no habilita inmediatamente PrecioPyme. Los archivos
-        no se cargan a servicios externos.
+        se conservan solo en el entorno demostrativo.
       </Alert>
       <Alert title="Modo de demostración">
-        La solicitud se guarda solo en el repositorio local de mocks; el backend
-        aún no ofrece este endpoint.
+        La solicitud se guarda solo en el repositorio local de mocks. Activa
+        VITE_AUTH_MODE=api para usar el flujo persistente.
       </Alert>
       <div className="accreditation-page__layout">
         <section className="accreditation-card" aria-labelledby="request-form-title">

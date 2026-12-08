@@ -11,3 +11,4 @@ export {
   AccreditationHistory,
   type AccreditationHistoryProps,
 } from './AccreditationHistory'
+export { ApiAccreditationRequestDetail } from './ApiAccreditationRequestDetail'

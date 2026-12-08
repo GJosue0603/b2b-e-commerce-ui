@@ -75,6 +75,32 @@ describe('ApiClient', () => {
     ])
   })
 
+  it('envía FormData sin fijar Content-Type y conserva el bearer', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ id: '1' }, 201))
+    const client = new ApiClient({ fetcher, getAccessToken: () => 'token' })
+    const form = new FormData()
+    form.set('nombreEmpresa', 'Nexo')
+
+    await client.post('solicitudes-pyme', form)
+
+    const [, init] = fetcher.mock.calls[0]!
+    const headers = new Headers(init?.headers)
+    expect(init?.body).toBe(form)
+    expect(headers.has('Content-Type')).toBe(false)
+    expect(headers.get('Authorization')).toBe('Bearer token')
+  })
+
+  it('descarga respuestas Blob autenticadas', async () => {
+    const pdf = new Blob(['%PDF-demo'], { type: 'application/pdf' })
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(pdf))
+    const client = new ApiClient({ fetcher, getAccessToken: () => 'token' })
+
+    await expect(client.getBlob('solicitudes-pyme/1/constancia')).resolves.toBeInstanceOf(Blob)
+
+    const [, init] = fetcher.mock.calls[0]!
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token')
+  })
+
   it.each([400, 401, 403, 404, 409, 429, 500])(
     'expone el estado HTTP %s sin convertirlo en éxito',
     async (status) => {

@@ -8,6 +8,7 @@ export interface ApiClientConfig {
 
 export interface ApiRequestOptions {
   readonly headers?: HeadersInit
+  readonly responseType?: 'blob' | 'json'
   readonly skipAuthorization?: boolean
   readonly signal?: AbortSignal
 }
@@ -90,6 +91,15 @@ async function readResponseBody(response: Response): Promise<unknown> {
   }
 }
 
+async function readBlobResponse(response: Response): Promise<Blob> {
+  try {
+    return await response.blob()
+  } catch (reason) {
+    if (isAbortError(reason)) throw new ApiAbortError(reason)
+    throw new ApiNetworkError('No fue posible leer el archivo de la API.', reason)
+  }
+}
+
 export class ApiClient {
   private readonly baseUrl: string
   private readonly fetcher: typeof fetch
@@ -106,6 +116,14 @@ export class ApiClient {
     options: ApiRequestOptions = {},
   ): Promise<TResponse | undefined> {
     return this.request<TResponse>('GET', path, options)
+  }
+
+
+  getBlob(path: string, options: ApiRequestOptions = {}): Promise<Blob> {
+    return this.request<Blob>('GET', path, {
+      ...options,
+      responseType: 'blob',
+    }) as Promise<Blob>
   }
 
   post<TResponse, TBody>(
@@ -151,7 +169,9 @@ export class ApiClient {
     new Headers(options.headers).forEach((value, key) => headers.set(key, value))
 
     const hasBody = options.body !== undefined
-    if (hasBody && !headers.has('Content-Type')) {
+    const isFormData =
+      typeof FormData !== 'undefined' && options.body instanceof FormData
+    if (hasBody && !isFormData && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json')
     }
 
@@ -161,7 +181,9 @@ export class ApiClient {
         method,
         headers,
         signal: options.signal,
-        ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
+        ...(hasBody
+          ? { body: isFormData ? options.body : JSON.stringify(options.body) }
+          : {}),
       })
     } catch (reason) {
       if (options.signal?.aborted || isAbortError(reason)) {
@@ -177,7 +199,10 @@ export class ApiClient {
       return undefined
     }
 
-    const body = await readResponseBody(response)
+    const body =
+      options.responseType === 'blob' && response.ok
+        ? await readBlobResponse(response)
+        : await readResponseBody(response)
     if (!response.ok) {
       throw new ApiHttpError(response.status, response.statusText, body)
     }
