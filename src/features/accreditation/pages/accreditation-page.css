@@ -132,11 +132,6 @@
   background: var(--color-background);
 }
 
-.accreditation-request-form__error {
-  margin: 0;
-  color: var(--color-danger);
-}
-
 .accreditation-request-form .ui-button {
   justify-self: end;
 }

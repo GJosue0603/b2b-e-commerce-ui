@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { routePatterns } from '../../../app/router/paths'
 import { useAppServices } from '../../../app/services'
 import { useDemoSession } from '../../../app/demoSession'
-import { Alert, Badge } from '../../../shared/ui'
+import { Alert, Badge, useToast } from '../../../shared/ui'
 import {
   AccreditationRequestForm,
   type AccreditationRequestValues,
@@ -19,7 +19,7 @@ export function AccreditationRequestPage() {
   const { retry } = useDemoSession()
   const { authMode, user } = useAuth()
   const [loading, setLoading] = useState(false)
-  const [submitError, setSubmitError] = useState('')
+  const notify = useToast()
   const apiRequest = useCreatePymeRequest((request) => {
     navigate(routePatterns.accreditationStatus, {
       replace: true,
@@ -30,7 +30,6 @@ export function AccreditationRequestPage() {
   const submitRequest = async (values: AccreditationRequestValues) => {
     if (!user || loading) return
     setLoading(true)
-    setSubmitError('')
     try {
       const request = await pyme.submitRequest({
         actividadEconomica: values.observaciones || 'No indicada',
@@ -45,9 +44,7 @@ export function AccreditationRequestPage() {
         state: { submittedRequestId: request.id },
       })
     } catch (reason) {
-      setSubmitError(
-        getPymeErrorMessage(reason, 'No fue posible registrar la solicitud.'),
-      )
+      notify({ message: getPymeErrorMessage(reason, 'No fue posible registrar la solicitud.'), variant: 'danger' })
     } finally {
       setLoading(false)
     }
@@ -66,7 +63,7 @@ export function AccreditationRequestPage() {
         </Alert>
         <section className="accreditation-card" aria-labelledby="request-form-title">
           <h2 id="request-form-title">Datos de la empresa</h2>
-          <AccreditationRequestForm apiMode loading={apiRequest.submitting} onSubmit={apiRequest.submit} submitError={apiRequest.submitError} />
+          <AccreditationRequestForm apiMode loading={apiRequest.submitting} onSubmit={apiRequest.submit} />
         </section>
       </div>
     )
@@ -101,7 +98,6 @@ export function AccreditationRequestPage() {
           <AccreditationRequestForm
             loading={loading}
             onSubmit={submitRequest}
-            submitError={submitError}
           />
         </section>
         <aside className="accreditation-card accreditation-card--aside">

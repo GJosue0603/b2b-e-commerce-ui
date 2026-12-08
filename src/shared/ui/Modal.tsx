@@ -1,10 +1,12 @@
 import {
   useEffect,
+  useContext,
   useId,
   useRef,
   type MouseEvent,
   type ReactNode,
 } from 'react'
+import { ToastContext } from './toast-context'
 
 export type ModalSize = 'sm' | 'md' | 'lg'
 
@@ -36,6 +38,7 @@ export function Modal({
   title,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const registerModal = useContext(ToastContext)?.registerModal
   const titleId = useId()
   const descriptionId = useId()
 
@@ -44,12 +47,12 @@ export function Modal({
 
     if (!dialog) return
 
-    if (open && !dialog.open) {
-      dialog.showModal()
-    } else if (!open && dialog.open) {
-      dialog.close()
+    if (open) {
+      if (!dialog.open) dialog.showModal()
+      return registerModal?.(dialog)
     }
-  }, [open])
+    if (dialog.open) dialog.close()
+  }, [open, registerModal])
 
   const handleBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
     if (dismissible && closeOnBackdrop && event.target === event.currentTarget) onClose()

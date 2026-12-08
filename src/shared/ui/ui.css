@@ -327,6 +327,30 @@
   padding: var(--space-2);
 }
 
+.ui-toast {
+  position: fixed;
+  z-index: 100;
+  inset-block-start: max(1rem, env(safe-area-inset-top));
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  width: min(24rem, calc(100vw - 2rem));
+}
+
+.ui-toast > .ui-alert {
+  align-items: center;
+  padding: 0.75rem 0.875rem;
+  box-shadow: 0 0.75rem 2.5rem rgb(0 0 0 / 18%);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.ui-toast .ui-alert__indicator {
+  margin-block-start: 0;
+}
+
+.ui-modal:has(> .ui-toast) {
+  overflow: visible;
+}
+
 .ui-modal__header {
   border-bottom: 1px solid var(--color-border);
 }

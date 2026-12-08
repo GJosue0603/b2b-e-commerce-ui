@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { routePatterns } from '../../../app/router/paths'
 import { useAppServices } from '../../../app/services'
 import type { SolicitudPyme, Usuario } from '../../../domain'
-import { Alert, Badge, Button, EmptyState, Skeleton } from '../../../shared/ui'
+import { Alert, Badge, Button, EmptyState, Notification, Skeleton, useToast } from '../../../shared/ui'
 import { Textarea } from '../../../shared/ui'
 import { useAuth } from '../../auth/state'
 import { pymeApi, type ApiPymeRequest } from '../../../api/services'
@@ -61,7 +61,7 @@ export function AdminAccreditationDetailPage() {
         Los datos y cambios de esta vista pertenecen al escenario local y no
         modifican registros de la API.
       </Alert>
-      {decision && <Alert title="Dictamen simulado registrado" variant={decision === 'approved' ? 'success' : 'warning'}>La decisión se mantiene únicamente en esta vista hasta que el backend exponga la operación administrativa.</Alert>}
+      {decision && <Notification title="Dictamen simulado registrado" variant={decision === 'approved' ? 'success' : 'warning'} message="La decisión pertenece al escenario demostrativo." />}
 
       <div className="admin-detail-layout">
         <div className="admin-detail-main">
@@ -112,7 +112,7 @@ export function ApiAdminAccreditationDetail({
   const [reason, setReason] = useState('')
   const [reasonError, setReasonError] = useState('')
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
+  const notify = useToast()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -149,16 +149,14 @@ export function ApiAdminAccreditationDetail({
       return
     }
     setReasonError('')
-    setError('')
-    setSuccess('')
     setResolving(true)
     try {
       const updated = await pymeApi.resolve(requestId, { estado, ...(estado === 'Rechazada' ? { motivoRechazo } : {}) })
       setRequest(updated)
-      setSuccess(`La solicitud fue ${estado === 'Aprobada' ? 'aprobada' : 'rechazada'} correctamente.`)
+      notify({ title: 'Dictamen registrado', message: `La solicitud fue ${estado === 'Aprobada' ? 'aprobada' : 'rechazada'} correctamente.`, variant: 'success' })
       onResolved?.()
     } catch (cause) {
-      setError(getPymeErrorMessage(cause, 'No fue posible registrar el dictamen.'))
+      notify({ title: 'No se pudo registrar el dictamen', message: getPymeErrorMessage(cause), variant: 'danger' })
     } finally {
       setResolving(false)
     }
@@ -179,7 +177,6 @@ export function ApiAdminAccreditationDetail({
         </header>
       )}
       {error && <Alert title="No se pudo completar la operación" variant="danger">{error}</Alert>}
-      {success && <Alert title="Dictamen registrado" variant="success">{success}</Alert>}
       {certificateError && <Alert variant="warning">{certificateError}</Alert>}
       {request && <div className={showDecision ? 'admin-detail-layout' : undefined}>
         <div className="admin-detail-main">

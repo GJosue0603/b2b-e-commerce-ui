@@ -6,7 +6,7 @@ import {
   type Producto,
 } from '../../../domain'
 import type { ApiCartItem } from '../../../api/services/cart/contracts'
-import { Alert } from '../../../shared/ui'
+import { Notification } from '../../../shared/ui'
 import { formatCRC } from '../../../shared/utils/pricing'
 import type { CartMutationResult } from '../state'
 import { QuantitySelector } from './QuantitySelector'
@@ -109,9 +109,7 @@ export function CartItemRow({
         <strong>{subtotal === undefined ? 'No disponible' : formatCRC(subtotal)}</strong>
       </div>
       {mutationError && (
-        <Alert title="No se pudo actualizar el carrito" variant="danger">
-          {mutationError}
-        </Alert>
+        <Notification title="No se pudo actualizar el carrito" variant="danger" message={mutationError} />
       )}
     </article>
   )

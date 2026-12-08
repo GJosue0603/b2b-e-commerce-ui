@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { AcreditacionPyme, SolicitudPyme } from '../../../domain'
 import { useAppServices } from '../../../app/services'
-import { Alert, Button, Skeleton } from '../../../shared/ui'
+import { Alert, Button, Notification, Skeleton } from '../../../shared/ui'
 import { Badge, Modal, TablePagination } from '../../../shared/ui'
 import { pymeApi, type ApiPage, type ApiPymeRequest } from '../../../api/services'
 import type { AsyncState } from '../../../services'
@@ -99,7 +99,7 @@ export function AccreditationStatusPage() {
   }, [authMode, load])
 
   if (authMode === 'api') {
-    return <ApiAccreditationStatusPage submitted={submitted} />
+    return <ApiAccreditationStatusPage />
   }
 
   return (
@@ -116,10 +116,7 @@ export function AccreditationStatusPage() {
         Activa VITE_AUTH_MODE=api para consultar registros persistentes.
       </Alert>
       {submitted && (
-        <Alert title="Solicitud registrada" variant="success">
-          Se guardó como Pendiente en los datos demostrativos. Todavía no activa
-          PrecioPyme.
-        </Alert>
+        <Notification title="Solicitud registrada" variant="success" message="Tu solicitud quedó pendiente en los datos demostrativos." />
       )}
       {state.status === 'loading' && (
         <Skeleton label="Consultando acreditación" lines={5} />
@@ -141,19 +138,17 @@ export function AccreditationStatusPage() {
 
 const apiStatusVariants = { Aprobada: 'success', Pendiente: 'warning', Rechazada: 'danger' } as const
 
-function ApiAccreditationStatusPage({ submitted }: { readonly submitted: boolean }) {
+function ApiAccreditationStatusPage() {
   const createFormId = useId()
   const [page, setPage] = useState(1)
   const [reload, setReload] = useState(0)
   const [result, setResult] = useState<ApiPage<ApiPymeRequest>>()
   const [selectedId, setSelectedId] = useState<string>()
   const [createOpen, setCreateOpen] = useState(false)
-  const [created, setCreated] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const apiRequest = useCreatePymeRequest(() => {
     setCreateOpen(false)
-    setCreated(true)
     setPage(1)
     setReload((value) => value + 1)
   })
@@ -188,14 +183,10 @@ function ApiAccreditationStatusPage({ submitted }: { readonly submitted: boolean
           <h1>Mis solicitudes de acreditación PYME</h1>
           <p>Consulta el estado administrativo y la constancia enviada.</p>
         </div>
-        <Button aria-haspopup="dialog" onClick={() => {
-          apiRequest.resetError()
-          setCreateOpen(true)
-        }}>
+        <Button aria-haspopup="dialog" onClick={() => setCreateOpen(true)}>
           Crear solicitud
         </Button>
       </header>
-      {(submitted || created) && <Alert title="Solicitud registrada" variant="success">El servidor recibió la solicitud y la dejó Pendiente.</Alert>}
       {error && <Alert title="No pudimos completar la consulta" variant="danger"><p>{error}</p><Button onClick={() => setReload((value) => value + 1)} size="sm" variant="secondary">Reintentar</Button></Alert>}
       {loading && <Skeleton label="Consultando solicitudes" lines={5} />}
       {!loading && result && result.items.length === 0 && <Alert title="Sin solicitudes">Todavía no tienes solicitudes de acreditación registradas.</Alert>}
@@ -228,7 +219,6 @@ function ApiAccreditationStatusPage({ submitted }: { readonly submitted: boolean
             externalSubmitFormId={createFormId}
             loading={apiRequest.submitting}
             onSubmit={apiRequest.submit}
-            submitError={apiRequest.submitError}
           />
         )}
       </Modal>

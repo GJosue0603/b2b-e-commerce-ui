@@ -8,6 +8,7 @@ import {
   Button,
   EmptyState,
   Modal,
+  Notification,
   Pagination,
   Select,
   Skeleton,
@@ -207,12 +208,11 @@ function CatalogContent({
           </Select>
         </div>
         {cartAction && (
-          <Alert
+          <Notification
             title={cartAction.ok ? 'Carrito actualizado' : 'No se pudo agregar'}
             variant={cartAction.ok ? 'success' : 'danger'}
-          >
-            {cartAction.message}
-          </Alert>
+            message={cartAction.message}
+          />
         )}
 
         {result.totalItems === 0 ? (

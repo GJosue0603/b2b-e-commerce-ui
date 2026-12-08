@@ -5,7 +5,7 @@ import {
   type AcreditacionPyme,
 } from '../../../domain'
 import { routePatterns } from '../../../app/router/paths'
-import { Alert, Button, EmptyState, Skeleton } from '../../../shared/ui'
+import { Alert, Button, EmptyState, Notification, Skeleton } from '../../../shared/ui'
 import { CartItemRow, SummaryCard } from '../components'
 import { useCartProducts } from '../hooks/useCartProducts'
 import { useCart } from '../state'
@@ -101,9 +101,7 @@ export function CartPage({ accreditation }: CartPageProps) {
       </header>
 
       {clearError && (
-        <Alert title="No se pudo vaciar el carrito" variant="danger">
-          {clearError}
-        </Alert>
+        <Notification title="No se pudo vaciar el carrito" variant="danger" message={clearError} />
       )}
 
       {lines.length === 0 ? (

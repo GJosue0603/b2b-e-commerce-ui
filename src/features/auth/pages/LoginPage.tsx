@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import type { RolUsuario } from '../../../domain'
 import { routePatterns } from '../../../app/router/paths'
-import { Alert, Button, TextField } from '../../../shared/ui'
+import { Button, Notification, TextField } from '../../../shared/ui'
 import { useAuth } from '../state'
 import { validateEmail, validatePassword } from '../validation'
 import './auth-pages.css'
@@ -57,9 +57,7 @@ export function LoginPage() {
         <p>Accede a tus compras, pedidos y datos de cuenta.</p>
       </header>
       {message && (
-        <Alert title="No pudimos iniciar la sesión" variant="danger">
-          {message}
-        </Alert>
+        <Notification title="No pudimos iniciar la sesión" variant="danger" message={message} />
       )}
       <form className="auth-form" noValidate onSubmit={handleSubmit}>
         <TextField

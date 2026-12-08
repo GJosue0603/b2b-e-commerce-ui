@@ -40,7 +40,7 @@ describe('flujo PyME en modo API', () => {
     const page = { numeroDePagina: 1, cantidadPorPagina: 10 }
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(jsonResponse({ ...page, cantidadTotalDeItems: 0, items: [], totalDePaginas: 0 }))
-      .mockResolvedValueOnce(jsonResponse('Ya tienes una solicitud PYME pendiente.', 409))
+      .mockResolvedValueOnce(jsonResponse('El comprador ya tiene una acreditación PYME vigente.', 409))
       .mockResolvedValueOnce(jsonResponse(request, 201))
       .mockResolvedValueOnce(jsonResponse({ ...page, cantidadTotalDeItems: 1, items: [request], totalDePaginas: 1 }))
     vi.stubGlobal('fetch', fetcher)
@@ -82,12 +82,14 @@ describe('flujo PyME en modo API', () => {
     const submit = dialog.getByRole('button', { name: 'Enviar solicitud de acreditación' })
     await user.click(submit)
 
-    expect(await dialog.findByRole('alert')).toHaveTextContent('Ya tienes una solicitud PYME pendiente.')
+    expect(await dialog.findByRole('alert')).toHaveTextContent('El comprador ya tiene una acreditación PYME vigente.')
     expect(company).toHaveValue(request.nombreEmpresa)
     await user.click(submit)
 
-    expect(await screen.findByText('Solicitud registrada')).toBeVisible()
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByText('Solicitud registrada')).toBeVisible()
+    })
     expect(await screen.findByRole('cell', { name: 'Pendiente' })).toBeVisible()
     expect(router.state.location.pathname).toBe('/acreditacion/estado')
     const [url, options] = fetcher.mock.calls[2]!

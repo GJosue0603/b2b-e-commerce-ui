@@ -15,12 +15,11 @@ export interface AccreditationRequestFormProps {
   readonly externalSubmitFormId?: string
   readonly loading?: boolean
   readonly onSubmit: (values: AccreditationRequestValues) => Promise<void> | void
-  readonly submitError?: string
 }
 
 type FieldErrors = Partial<Record<'constancia' | 'declaration' | 'identificacionEmpresa' | 'nombreEmpresa', string>>
 
-export function AccreditationRequestForm({ apiMode = false, externalSubmitFormId, loading = false, onSubmit, submitError }: AccreditationRequestFormProps) {
+export function AccreditationRequestForm({ apiMode = false, externalSubmitFormId, loading = false, onSubmit }: AccreditationRequestFormProps) {
   const [nombreEmpresa, setNombreEmpresa] = useState('')
   const [identificacionEmpresa, setIdentificacionEmpresa] = useState('')
   const [observaciones, setObservaciones] = useState('')
@@ -74,7 +73,6 @@ export function AccreditationRequestForm({ apiMode = false, externalSubmitFormId
         <span>Declaro que la información es correcta y autorizo su revisión{apiMode ? ' administrativa.' : ' dentro de esta demostración.'}</span>
       </label>
       {errors.declaration && <small className="ui-field__error" id="accreditation-declaration-error">{errors.declaration}</small>}
-      {submitError && <p className="accreditation-request-form__error" role="alert">{submitError}</p>}
       {!externalSubmitFormId && <Button loading={loading} size="lg" type="submit">Enviar solicitud de acreditación</Button>}
     </form>
   )

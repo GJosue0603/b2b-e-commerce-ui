@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import type { Categoria, Producto } from '../../../domain'
 import type { ProductInput } from '../../../services'
-import { Alert, Button, Select, Textarea, TextField } from '../../../shared/ui'
+import { Button, Notification, Select, Textarea, TextField } from '../../../shared/ui'
 import { validateProductInput, type ProductFormErrors } from './product-validation'
 
 export interface ProductFormProps {
@@ -71,7 +71,7 @@ export function ProductForm({
 
   return (
     <form className="vendor-product-form" noValidate onSubmit={handleSubmit}>
-      {submitError && <Alert variant="danger">{submitError}</Alert>}
+      {submitError && <Notification variant="danger" message={submitError} />}
       <div className="vendor-product-form__main">
         <section className="vendor-panel">
           <h2>Información general</h2>
