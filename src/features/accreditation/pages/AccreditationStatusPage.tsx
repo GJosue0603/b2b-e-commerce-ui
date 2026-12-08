@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { AcreditacionPyme, SolicitudPyme } from '../../../domain'
 import { useAppServices } from '../../../app/services'
@@ -8,9 +8,10 @@ import { pymeApi, type ApiPage, type ApiPymeRequest } from '../../../api/service
 import type { AsyncState } from '../../../services'
 import type { DemoScenarioId } from '../../../services'
 import { useAuth } from '../../auth/state'
-import { AccreditationHistory, AccreditationStatusCard } from '../components'
+import { AccreditationHistory, AccreditationRequestForm, AccreditationStatusCard } from '../components'
 import { AccreditationRequestModalContent } from '../components/AccreditationRequestModalContent'
 import { getPymeErrorMessage } from '../api-accreditation'
+import { useCreatePymeRequest } from '../useCreatePymeRequest'
 import {
   resolveAccreditationStatus,
   type AccreditationDisplayStatus,
@@ -141,34 +142,61 @@ export function AccreditationStatusPage() {
 const apiStatusVariants = { Aprobada: 'success', Pendiente: 'warning', Rechazada: 'danger' } as const
 
 function ApiAccreditationStatusPage({ submitted }: { readonly submitted: boolean }) {
+  const createFormId = useId()
   const [page, setPage] = useState(1)
+  const [reload, setReload] = useState(0)
   const [result, setResult] = useState<ApiPage<ApiPymeRequest>>()
   const [selectedId, setSelectedId] = useState<string>()
+  const [createOpen, setCreateOpen] = useState(false)
+  const [created, setCreated] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      setResult(await pymeApi.list({ mias: true, numeroDePagina: page, cantidadPorPagina: 10 }))
-    } catch (reason) {
-      setError(getPymeErrorMessage(reason, 'No fue posible consultar tus solicitudes.'))
-    } finally {
-      setLoading(false)
-    }
-  }, [page])
+  const apiRequest = useCreatePymeRequest(() => {
+    setCreateOpen(false)
+    setCreated(true)
+    setPage(1)
+    setReload((value) => value + 1)
+  })
 
   useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    async function load() {
+      setLoading(true)
+      setError('')
+      try {
+        const response = await pymeApi.list({ mias: true, numeroDePagina: page, cantidadPorPagina: 10 }, signal)
+        if (!signal.aborted) setResult(response)
+      } catch (reason) {
+        if (!signal.aborted) setError(getPymeErrorMessage(reason, 'No fue posible consultar tus solicitudes.'))
+      } finally {
+        if (!signal.aborted) setLoading(false)
+      }
+    }
+
     const timer = window.setTimeout(() => void load(), 0)
-    return () => window.clearTimeout(timer)
-  }, [load])
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [page, reload])
 
   return (
     <div className="container accreditation-page accreditation-status-page">
-      <header className="accreditation-page__header"><h1>Mis solicitudes de acreditación PYME</h1><p>Consulta el estado administrativo y la constancia enviada.</p></header>
-      {submitted && <Alert title="Solicitud registrada" variant="success">El servidor recibió la solicitud y la dejó Pendiente.</Alert>}
-      {error && <Alert title="No pudimos completar la consulta" variant="danger"><p>{error}</p><Button onClick={() => void load()} size="sm" variant="secondary">Reintentar</Button></Alert>}
+      <header className="accreditation-page__header accreditation-status-page__header">
+        <div>
+          <h1>Mis solicitudes de acreditación PYME</h1>
+          <p>Consulta el estado administrativo y la constancia enviada.</p>
+        </div>
+        <Button aria-haspopup="dialog" onClick={() => {
+          apiRequest.resetError()
+          setCreateOpen(true)
+        }}>
+          Crear solicitud
+        </Button>
+      </header>
+      {(submitted || created) && <Alert title="Solicitud registrada" variant="success">El servidor recibió la solicitud y la dejó Pendiente.</Alert>}
+      {error && <Alert title="No pudimos completar la consulta" variant="danger"><p>{error}</p><Button onClick={() => setReload((value) => value + 1)} size="sm" variant="secondary">Reintentar</Button></Alert>}
       {loading && <Skeleton label="Consultando solicitudes" lines={5} />}
       {!loading && result && result.items.length === 0 && <Alert title="Sin solicitudes">Todavía no tienes solicitudes de acreditación registradas.</Alert>}
       {!loading && result && result.items.length > 0 && (
@@ -180,6 +208,30 @@ function ApiAccreditationStatusPage({ submitted }: { readonly submitted: boolean
           <TablePagination currentPage={result.numeroDePagina} disabled={loading} itemLabel="solicitudes" label="Paginación del historial" onPageChange={setPage} pageSize={result.cantidadPorPagina} totalItems={result.cantidadTotalDeItems} totalPages={result.totalDePaginas} />
         </section>
       )}
+      <Modal
+        className="accreditation-request-modal accreditation-create-modal"
+        closeLabel="Cerrar formulario"
+        closeOnBackdrop={false}
+        dismissible={!apiRequest.submitting}
+        footer={createOpen && (
+          <Button aria-label="Enviar solicitud de acreditación" form={createFormId} loading={apiRequest.submitting} type="submit">
+            Enviar solicitud
+          </Button>
+        )}
+        onClose={() => setCreateOpen(false)}
+        open={createOpen}
+        title="Crear solicitud de acreditación PYME"
+      >
+        {createOpen && (
+          <AccreditationRequestForm
+            apiMode
+            externalSubmitFormId={createFormId}
+            loading={apiRequest.submitting}
+            onSubmit={apiRequest.submit}
+            submitError={apiRequest.submitError}
+          />
+        )}
+      </Modal>
       <Modal
         className="accreditation-request-modal"
         closeLabel="Cerrar detalle"

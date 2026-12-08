@@ -9,8 +9,8 @@ import {
   type AccreditationRequestValues,
 } from '../components'
 import { useAuth } from '../../auth/state'
-import { pymeApi } from '../../../api/services'
 import { getPymeErrorMessage } from '../api-accreditation'
+import { useCreatePymeRequest } from '../useCreatePymeRequest'
 import './accreditation-page.css'
 
 export function AccreditationRequestPage() {
@@ -20,22 +20,26 @@ export function AccreditationRequestPage() {
   const { authMode, user } = useAuth()
   const [loading, setLoading] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  const apiRequest = useCreatePymeRequest((request) => {
+    navigate(routePatterns.accreditationStatus, {
+      replace: true,
+      state: { submittedRequestId: request.id },
+    })
+  })
 
   const submitRequest = async (values: AccreditationRequestValues) => {
     if (!user || loading) return
     setLoading(true)
     setSubmitError('')
     try {
-      const request = authMode === 'api'
-        ? await pymeApi.create(values)
-        : await pyme.submitRequest({
-            actividadEconomica: values.observaciones || 'No indicada',
-            documentos: [`local-demo://${encodeURIComponent(values.constancia.name)}`],
-            identificacionNegocio: values.identificacionEmpresa,
-            nombreComercial: values.nombreEmpresa,
-            usuarioId: user.id,
-          })
-      if (authMode === 'demo') await retry()
+      const request = await pyme.submitRequest({
+        actividadEconomica: values.observaciones || 'No indicada',
+        documentos: [`local-demo://${encodeURIComponent(values.constancia.name)}`],
+        identificacionNegocio: values.identificacionEmpresa,
+        nombreComercial: values.nombreEmpresa,
+        usuarioId: user.id,
+      })
+      await retry()
       navigate(routePatterns.accreditationStatus, {
         replace: true,
         state: { submittedRequestId: request.id },
@@ -62,7 +66,7 @@ export function AccreditationRequestPage() {
         </Alert>
         <section className="accreditation-card" aria-labelledby="request-form-title">
           <h2 id="request-form-title">Datos de la empresa</h2>
-          <AccreditationRequestForm apiMode loading={loading} onSubmit={submitRequest} submitError={submitError} />
+          <AccreditationRequestForm apiMode loading={apiRequest.submitting} onSubmit={apiRequest.submit} submitError={apiRequest.submitError} />
         </section>
       </div>
     )

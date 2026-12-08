@@ -29,6 +29,74 @@ afterEach(() => {
 })
 
 describe('flujo PyME en modo API', () => {
+  it('permite crear una solicitud desde el historial y conserva el formulario si la API devuelve un conflicto', async () => {
+    const token = enableApiSession('COMPRADOR')
+    const request = {
+      id: '507f1f77bcf86cd799439011',
+      estado: 'Pendiente',
+      nombreEmpresa: 'Café de prueba',
+      fechaCreacion: '2026-12-08T00:00:00Z',
+    }
+    const page = { numeroDePagina: 1, cantidadPorPagina: 10 }
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ ...page, cantidadTotalDeItems: 0, items: [], totalDePaginas: 0 }))
+      .mockResolvedValueOnce(jsonResponse('Ya tienes una solicitud PYME pendiente.', 409))
+      .mockResolvedValueOnce(jsonResponse(request, 201))
+      .mockResolvedValueOnce(jsonResponse({ ...page, cantidadTotalDeItems: 1, items: [request], totalDePaginas: 1 }))
+    vi.stubGlobal('fetch', fetcher)
+    const user = userEvent.setup()
+    const { router } = renderTestApp('/acreditacion/estado')
+
+    await screen.findByText('Todavía no tienes solicitudes de acreditación registradas.')
+    await user.click(screen.getByRole('button', { name: 'Crear solicitud' }))
+    const modal = screen.getByRole('dialog', { name: 'Crear solicitud de acreditación PYME' })
+    const dialog = within(modal)
+    await user.click(modal)
+    expect(modal).toHaveAttribute('open')
+    const company = dialog.getByLabelText(/Nombre de la empresa/)
+    const identification = dialog.getByLabelText(/Identificación de la empresa/)
+    const certificate = dialog.getByLabelText(/Constancia PYME/)
+    expect(company).toBeRequired()
+    expect(identification).toBeRequired()
+    expect(certificate).toBeRequired()
+    expect(dialog.queryByRole('button', { name: 'Examinar archivos' })).toBeNull()
+    const inputClick = vi.fn()
+    certificate.addEventListener('click', inputClick)
+    await user.click(dialog.getByText('Constancia PYME'))
+    expect(inputClick).not.toHaveBeenCalled()
+    const openPicker = vi.spyOn(certificate, 'click')
+    await user.click(dialog.getByRole('button', { name: 'Haz clic o arrastra tu archivo aquí' }))
+    expect(openPicker).toHaveBeenCalledOnce()
+    openPicker.mockRestore()
+    certificate.removeEventListener('click', inputClick)
+    await user.type(company, request.nombreEmpresa)
+    await user.type(identification, '3-101')
+    const pdf = new File(['%PDF-demo'], 'constancia.pdf', { type: 'application/pdf' })
+    await user.upload(certificate, pdf)
+    expect(dialog.queryByRole('button', { name: 'Previsualizar' })).toBeNull()
+    await user.click(dialog.getByRole('button', { name: 'Retirar constancia.pdf' }))
+    expect(dialog.queryByText(pdf.name)).toBeNull()
+    expect(dialog.getByRole('button', { name: 'Haz clic o arrastra tu archivo aquí' })).toHaveFocus()
+    await user.upload(certificate, pdf)
+    await user.click(dialog.getByRole('checkbox'))
+    const submit = dialog.getByRole('button', { name: 'Enviar solicitud de acreditación' })
+    await user.click(submit)
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Ya tienes una solicitud PYME pendiente.')
+    expect(company).toHaveValue(request.nombreEmpresa)
+    await user.click(submit)
+
+    expect(await screen.findByText('Solicitud registrada')).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByRole('cell', { name: 'Pendiente' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/acreditacion/estado')
+    const [url, options] = fetcher.mock.calls[2]!
+    expect(url).toBe('/v1/solicitudes-pyme')
+    expect(options?.method).toBe('POST')
+    expect(options?.body).toBeInstanceOf(FormData)
+    expect(new Headers(options?.headers).get('Authorization')).toBe(`Bearer ${token}`)
+  })
+
   it.each([true, false])('permite aprobar desde el modal con PDF disponible: %s', async (hasPdf) => {
     enableApiSession('ADMINISTRADOR')
     const id = '507f1f77bcf86cd799439011'

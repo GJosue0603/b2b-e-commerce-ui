@@ -12,7 +12,9 @@ export interface ModalProps {
   children: ReactNode
   className?: string
   closeLabel?: string
+  closeOnBackdrop?: boolean
   description?: string
+  dismissible?: boolean
   footer?: ReactNode
   onClose: () => void
   open: boolean
@@ -24,7 +26,9 @@ export function Modal({
   children,
   className,
   closeLabel = 'Cerrar diálogo',
+  closeOnBackdrop = true,
   description,
+  dismissible = true,
   footer,
   onClose,
   open,
@@ -48,7 +52,7 @@ export function Modal({
   }, [open])
 
   const handleBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
-    if (event.target === event.currentTarget) onClose()
+    if (dismissible && closeOnBackdrop && event.target === event.currentTarget) onClose()
   }
 
   return (
@@ -58,7 +62,7 @@ export function Modal({
       className={`ui-modal ui-modal--${size}${className ? ` ${className}` : ''}`}
       onCancel={(event) => {
         event.preventDefault()
-        onClose()
+        if (dismissible) onClose()
       }}
       onClick={handleBackdropClick}
       ref={dialogRef}
@@ -78,6 +82,7 @@ export function Modal({
           <button
             aria-label={closeLabel}
             className="ui-icon-button"
+            disabled={!dismissible}
             onClick={onClose}
             type="button"
           >
