@@ -52,6 +52,149 @@
   font-size: 0.75rem;
 }
 
+.admin-toolbar--accreditations {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-toolbar--accreditations form {
+  --accreditation-control-height: 2.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, 11rem);
+  width: 100%;
+  gap: var(--space-1);
+  align-items: end;
+}
+
+.admin-toolbar--accreditations form > .ui-field {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-toolbar--accreditations form > .ui-button,
+.admin-accreditation-filter__trigger,
+.admin-toolbar--accreditations input[type='search'] {
+  inline-size: 100%;
+  block-size: var(--accreditation-control-height);
+}
+
+.admin-toolbar--accreditations form > .ui-button,
+.admin-accreditation-filter__trigger {
+  font-size: 0.875rem;
+}
+
+.admin-accreditation-filter {
+  position: relative;
+  min-width: 0;
+}
+
+.admin-accreditation-filter__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.875rem;
+  cursor: pointer;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.admin-accreditation-filter__trigger::after {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  flex: none;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: translateY(-0.125rem) rotate(45deg);
+  content: '';
+}
+
+.admin-accreditation-filter__trigger[aria-expanded='true']::after {
+  transform: translateY(0.125rem) rotate(225deg);
+}
+
+.admin-accreditation-filter__icon,
+.admin-accreditation-search__icon {
+  display: none;
+}
+
+.admin-accreditation-filter__options {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 0.375rem) 0 auto;
+  margin: 0;
+  padding: 0.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 12%);
+  list-style: none;
+}
+
+.admin-accreditation-filter__options button {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.625rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.admin-accreditation-filter__options button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  background: var(--color-background);
+}
+
+.admin-accreditation-filter__options button[aria-pressed='true'] {
+  color: var(--color-primary);
+  font-weight: 650;
+}
+
+.admin-toolbar--accreditations > span {
+  justify-self: end;
+}
+
+@media (max-width: 40rem) {
+  .admin-toolbar--accreditations form {
+    --accreditation-control-height: 3rem;
+    grid-template-columns: minmax(0, 1fr) repeat(2, 3rem);
+  }
+
+  .admin-accreditation-filter__trigger {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .admin-accreditation-filter__trigger[data-filter-active='true'] {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+
+  .admin-toolbar--accreditations form > .ui-button {
+    padding: 0;
+  }
+
+  .admin-accreditation-filter__trigger::after,
+  .admin-accreditation-filter__label,
+  .admin-accreditation-search__label {
+    display: none;
+  }
+
+  .admin-accreditation-filter__icon,
+  .admin-accreditation-search__icon {
+    display: block;
+  }
+
+  .admin-accreditation-filter__options {
+    inset-inline: auto 0;
+    width: 11rem;
+  }
+}
+
 .admin-toolbar--filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.3fr);

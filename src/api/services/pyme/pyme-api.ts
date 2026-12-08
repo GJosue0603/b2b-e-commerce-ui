@@ -36,9 +36,10 @@ export function createPymeApi(client: ApiClient = apiClient) {
       return response
     },
 
-    async list(query: ApiPymeListQuery): Promise<ApiPage<ApiPymeRequest>> {
+    async list(query: ApiPymeListQuery, signal?: AbortSignal): Promise<ApiPage<ApiPymeRequest>> {
       const response = await client.get<ApiPage<ApiPymeRequest>>(
         `solicitudes-pyme?${toQueryString(query)}`,
+        { signal },
       )
       if (!response) throw new Error('La API no devolvió el listado solicitado.')
       return response

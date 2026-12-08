@@ -29,6 +29,61 @@ afterEach(() => {
 })
 
 describe('flujo PyME en modo API', () => {
+  it('filtra al elegir el estado y busca en sus páginas al escribir', async () => {
+    enableApiSession('ADMINISTRADOR')
+    const date = '2026-12-08T00:00:00Z'
+    const request = {
+      id: '507f1f77bcf86cd799439011',
+      nombreEmpresa: 'Nexo Café',
+      identificacionEmpresa: '3-101',
+      estado: 'Pendiente',
+      fechaCreacion: date,
+    }
+    const other = { ...request, id: '507f1f77bcf86cd799439012', nombreEmpresa: 'Otra empresa' }
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const { searchParams } = new URL(String(input), 'http://localhost')
+      const page = Number(searchParams.get('numeroDePagina'))
+      const size = Number(searchParams.get('cantidadPorPagina'))
+      return jsonResponse({
+        items: size === 100 ? [page === 1 ? other : request] : [other],
+        cantidadTotalDeItems: size === 100 ? 101 : 1,
+        numeroDePagina: page,
+        cantidadPorPagina: size,
+        totalDePaginas: size === 100 ? 2 : 1,
+      })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const user = userEvent.setup()
+    renderTestApp('/admin/acreditaciones')
+
+    await screen.findByText('Otra empresa')
+    const statusFilter = screen.getByRole('button', { name: /Filtrar por estado/ })
+    await user.click(statusFilter)
+    expect(statusFilter).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Escape}')
+    expect(statusFilter).toHaveAttribute('aria-expanded', 'false')
+    expect(statusFilter).toHaveFocus()
+    await user.click(statusFilter)
+    await user.click(screen.getByRole('button', { name: 'Pendiente' }))
+    expect(statusFilter).toHaveAccessibleName('Filtrar por estado: Pendiente')
+    expect(statusFilter).toHaveAttribute('aria-expanded', 'false')
+    await waitFor(() => expect(fetcher.mock.calls[1]?.[0]).toContain('estado=Pendiente'))
+    await screen.findByText('Otra empresa')
+    expect(screen.queryByRole('button', { name: 'Filtrar' })).toBeNull()
+
+    const search = screen.getByRole('searchbox', { name: 'Buscar expediente' })
+    await user.type(search, 'cafe')
+
+    expect(await screen.findByText('Nexo Café')).toBeVisible()
+    expect(screen.queryByText('Otra empresa')).toBeNull()
+    expect(fetcher.mock.calls[3]?.[0]).toContain('estado=Pendiente&numeroDePagina=2')
+
+    await user.clear(search)
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(await screen.findByText('Otra empresa')).toBeVisible()
+    expect(screen.queryByText('Nexo Café')).toBeNull()
+  })
+
   it.each([true, false])('abre el modal de una solicitud pendiente con PDF disponible: %s', async (hasPdf) => {
     const token = enableApiSession('COMPRADOR')
     const request = {
