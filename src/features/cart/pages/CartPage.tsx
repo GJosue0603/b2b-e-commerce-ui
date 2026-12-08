@@ -91,7 +91,7 @@ export function CartPage({ accreditation }: CartPageProps) {
         </div>
         <div className="cart-page__actions">
           {cart.refresh && (
-            <Button disabled={cart.mutationPending} onClick={() => void handleRefresh()} size="sm" variant="secondary">
+            <Button disabled={cart.mutationPending} onClick={() => void handleRefresh()} size="sm" variant="primary">
               Actualizar carrito
             </Button>
           )}
