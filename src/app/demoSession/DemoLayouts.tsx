@@ -35,14 +35,8 @@ function getDemoAccreditation(
 
 export function DemoStoreLayout() {
   const { signOut, user } = useAuth()
-  const { state } = useDemoSession()
   const cart = useCart()
   const authenticated = Boolean(user)
-  const showAccreditationNavigation =
-    areIntegrationModesAligned() &&
-    resolveAuthMode() === 'demo' &&
-    state.status === 'success' &&
-    state.data.session.scenario.id !== 'buyer-regular'
 
   return (
     <StoreLayout
@@ -50,7 +44,6 @@ export function DemoStoreLayout() {
       role={user?.rol}
       cartItemCount={cart.itemCount}
       cartStatus={cart.status}
-      showAccreditationNavigation={showAccreditationNavigation}
       onSignOut={signOut}
     />
   )

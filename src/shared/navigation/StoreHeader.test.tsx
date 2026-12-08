@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
@@ -39,6 +39,8 @@ describe('StoreHeader', () => {
     expect(screen.getAllByRole('link', { name: 'Catálogo' }).length).toBeGreaterThan(0)
     expect(screen.queryByRole('link', { name: 'Registrarse' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Mi cuenta' })).toBeNull()
+    const navigation = screen.getByRole('navigation', { name: 'Navegación de la tienda' })
+    expect(within(navigation).queryByRole('link', { name: 'Acreditación PYME' })).toBeNull()
   })
 
   it('busca en el catálogo mediante navegación cliente parametrizada', async () => {
@@ -95,27 +97,16 @@ describe('StoreHeader', () => {
     expect(screen.queryByText('Mi cuenta')).toBeNull()
   })
 
-  it('oculta la acreditación al comprador regular y la muestra al comprador PYME', async () => {
-    renderStore('buyer-regular')
-    const regularNavigation = await screen.findByRole('navigation', {
+  it.each(['buyer-regular', 'buyer-pyme-active'] as const)('muestra Acreditación PYME a %s', async (scenario) => {
+    renderStore(scenario)
+    const navigation = await screen.findByRole('navigation', {
       name: 'Navegación de la tienda',
     })
     expect(
-      within(regularNavigation).queryByRole('link', {
+      await within(navigation).findByRole('link', {
         name: 'Acreditación PYME',
       }),
-    ).toBeNull()
-
-    cleanup()
-    renderStore('buyer-pyme-active')
-    const pymeNavigation = await screen.findByRole('navigation', {
-      name: 'Navegación de la tienda',
-    })
-    expect(
-      await within(pymeNavigation).findByRole('link', {
-        name: 'Acreditación PYME',
-      }),
-    ).toBeVisible()
+    ).toHaveAttribute('href', '/acreditacion/estado')
   })
 
   it('abre el menú de cuenta y permite cerrar la sesión', async () => {
@@ -144,17 +135,18 @@ describe('StoreHeader', () => {
 
   it('permite abrir el menú móvil utilizando el teclado', async () => {
     const user = userEvent.setup()
-    renderStore()
+    renderStore('buyer-regular')
     const menuButton = await screen.findByLabelText('Abrir menú')
 
     menuButton.focus()
     await user.keyboard('{Enter}')
 
     expect(menuButton.closest('details')).toHaveAttribute('open')
-    expect(
-      screen.getByRole('navigation', {
-        name: 'Navegación móvil de la tienda',
-      }),
-    ).toBeVisible()
+    const navigation = screen.getByRole('navigation', {
+      name: 'Navegación móvil de la tienda',
+    })
+    expect(navigation).toBeVisible()
+    expect(await within(navigation).findByRole('link', { name: 'Acreditación PYME' }))
+      .toHaveAttribute('href', '/acreditacion/estado')
   })
 })

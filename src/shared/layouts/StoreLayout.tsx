@@ -7,7 +7,6 @@ export interface StoreLayoutProps {
   readonly role?: RolUsuario
   readonly cartItemCount?: number
   readonly cartStatus?: 'loading' | 'success' | 'error' | 'unauthenticated'
-  readonly showAccreditationNavigation?: boolean
   readonly onSignOut?: () => Promise<void> | void
 }
 
@@ -16,7 +15,6 @@ export function StoreLayout({
   role,
   cartItemCount = 0,
   cartStatus = 'success',
-  showAccreditationNavigation = true,
   onSignOut,
 }: StoreLayoutProps) {
   return (
@@ -28,7 +26,6 @@ export function StoreLayout({
           authenticated={authenticated}
           cartItemCount={cartItemCount}
           cartStatus={cartStatus}
-          showAccreditationNavigation={showAccreditationNavigation}
           onSignOut={onSignOut}
         />
       )}

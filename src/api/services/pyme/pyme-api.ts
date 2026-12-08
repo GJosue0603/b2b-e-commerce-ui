@@ -44,17 +44,19 @@ export function createPymeApi(client: ApiClient = apiClient) {
       return response
     },
 
-    async getById(id: string): Promise<ApiPymeRequest> {
+    async getById(id: string, signal?: AbortSignal): Promise<ApiPymeRequest> {
       const response = await client.get<ApiPymeRequest>(
         `solicitudes-pyme/${encodeURIComponent(id)}`,
+        { signal },
       )
       if (!response) throw new Error('La API no devolvió la solicitud.')
       return response
     },
 
-    downloadCertificate(id: string): Promise<Blob> {
+    downloadCertificate(id: string, signal?: AbortSignal): Promise<Blob> {
       return client.getBlob(
         `solicitudes-pyme/${encodeURIComponent(id)}/constancia`,
+        { signal },
       )
     },
 

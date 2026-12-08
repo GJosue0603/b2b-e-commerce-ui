@@ -3,13 +3,14 @@ import { useLocation } from 'react-router-dom'
 import type { AcreditacionPyme, SolicitudPyme } from '../../../domain'
 import { useAppServices } from '../../../app/services'
 import { Alert, Button, Skeleton } from '../../../shared/ui'
-import { Badge, TablePagination } from '../../../shared/ui'
+import { Badge, Modal, TablePagination } from '../../../shared/ui'
 import { pymeApi, type ApiPage, type ApiPymeRequest } from '../../../api/services'
 import type { AsyncState } from '../../../services'
 import type { DemoScenarioId } from '../../../services'
 import { useAuth } from '../../auth/state'
-import { AccreditationHistory, AccreditationStatusCard, ApiAccreditationRequestDetail } from '../components'
-import { downloadPymeCertificate, getPymeErrorMessage } from '../api-accreditation'
+import { AccreditationHistory, AccreditationStatusCard } from '../components'
+import { AccreditationRequestModalContent } from '../components/AccreditationRequestModalContent'
+import { getPymeErrorMessage } from '../api-accreditation'
 import {
   resolveAccreditationStatus,
   type AccreditationDisplayStatus,
@@ -142,10 +143,8 @@ const apiStatusVariants = { Aprobada: 'success', Pendiente: 'warning', Rechazada
 function ApiAccreditationStatusPage({ submitted }: { readonly submitted: boolean }) {
   const [page, setPage] = useState(1)
   const [result, setResult] = useState<ApiPage<ApiPymeRequest>>()
-  const [selected, setSelected] = useState<ApiPymeRequest>()
+  const [selectedId, setSelectedId] = useState<string>()
   const [loading, setLoading] = useState(true)
-  const [detailLoading, setDetailLoading] = useState(false)
-  const [downloadingId, setDownloadingId] = useState<string>()
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -165,30 +164,6 @@ function ApiAccreditationStatusPage({ submitted }: { readonly submitted: boolean
     return () => window.clearTimeout(timer)
   }, [load])
 
-  const openDetail = async (id: string) => {
-    setDetailLoading(true)
-    setError('')
-    try {
-      setSelected(await pymeApi.getById(id))
-    } catch (reason) {
-      setError(getPymeErrorMessage(reason, 'No fue posible consultar el detalle.'))
-    } finally {
-      setDetailLoading(false)
-    }
-  }
-
-  const download = async (id: string) => {
-    setDownloadingId(id)
-    setError('')
-    try {
-      await downloadPymeCertificate(id)
-    } catch (reason) {
-      setError(getPymeErrorMessage(reason, 'No fue posible descargar la constancia.'))
-    } finally {
-      setDownloadingId(undefined)
-    }
-  }
-
   return (
     <div className="container accreditation-page accreditation-status-page">
       <header className="accreditation-page__header"><h1>Mis solicitudes de acreditación PYME</h1><p>Consulta el estado administrativo y la constancia enviada.</p></header>
@@ -200,13 +175,20 @@ function ApiAccreditationStatusPage({ submitted }: { readonly submitted: boolean
         <section className="accreditation-history" aria-labelledby="api-history-title">
           <h2 id="api-history-title">Historial de solicitudes</h2>
           <div className="accreditation-history__scroll"><table><thead><tr><th>Expediente</th><th>Empresa</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-            {result.items.map((request) => request.id && <tr key={request.id}><td>{request.id}</td><td>{request.nombreEmpresa}</td><td><Badge variant={apiStatusVariants[request.estado]}>{request.estado}</Badge>{request.estado === 'Rechazada' && request.motivoRechazo && <small>{request.motivoRechazo}</small>}</td><td><Button disabled={detailLoading} onClick={() => void openDetail(request.id!)} size="sm" variant="secondary">Ver detalle</Button></td></tr>)}
+            {result.items.map((request) => request.id && <tr key={request.id}><td>{request.id}</td><td>{request.nombreEmpresa}</td><td><Badge variant={apiStatusVariants[request.estado]}>{request.estado}</Badge>{request.estado === 'Rechazada' && request.motivoRechazo && <small>{request.motivoRechazo}</small>}</td><td><Button aria-haspopup="dialog" onClick={() => setSelectedId(request.id ?? undefined)} size="sm" variant="secondary">Ver detalle</Button></td></tr>)}
           </tbody></table></div>
           <TablePagination currentPage={result.numeroDePagina} disabled={loading} itemLabel="solicitudes" label="Paginación del historial" onPageChange={setPage} pageSize={result.cantidadPorPagina} totalItems={result.cantidadTotalDeItems} totalPages={result.totalDePaginas} />
         </section>
       )}
-      {detailLoading && <Skeleton label="Consultando detalle" lines={3} />}
-      {selected?.id && <ApiAccreditationRequestDetail downloading={downloadingId === selected.id} onDownload={() => void download(selected.id!)} request={selected} />}
+      <Modal
+        className="accreditation-request-modal"
+        closeLabel="Cerrar detalle"
+        onClose={() => setSelectedId(undefined)}
+        open={Boolean(selectedId)}
+        title="Detalle de la solicitud"
+      >
+        {selectedId && <AccreditationRequestModalContent key={selectedId} requestId={selectedId} />}
+      </Modal>
     </div>
   )
 }

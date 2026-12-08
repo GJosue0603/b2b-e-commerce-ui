@@ -348,6 +348,58 @@
   font-weight: 650;
 }
 
+html:has(.accreditation-request-modal[open]),
+body:has(.accreditation-request-modal[open]) {
+  overflow: hidden;
+}
+
+.accreditation-request-modal .ui-modal__panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2 * var(--space-2));
+}
+
+.accreditation-request-modal .ui-modal__body {
+  display: grid;
+  gap: clamp(var(--space-2), 3vw, var(--space-3));
+  min-height: 0;
+  max-height: none;
+  padding: clamp(var(--space-2), 3vw, var(--space-4));
+  overscroll-behavior: contain;
+}
+
+.ui-modal.accreditation-request-modal {
+  max-width: 46rem;
+}
+
+.accreditation-request-modal .ui-modal__header {
+  padding-inline: clamp(var(--space-2), 3vw, var(--space-4));
+}
+
+.accreditation-request-modal .ui-icon-button {
+  flex-shrink: 0;
+}
+
+.accreditation-request-modal .api-accreditation-detail h2 {
+  overflow-wrap: anywhere;
+}
+
+.accreditation-request-modal .api-accreditation-detail dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.accreditation-request-modal .api-accreditation-detail__observations {
+  grid-column: 1 / -1;
+}
+
+.accreditation-request-modal .api-accreditation-detail__observations dd {
+  white-space: pre-wrap;
+}
+
+.accreditation-request-modal__certificate-status {
+  margin: 0;
+}
+
 @media (max-width: 48rem) {
   .accreditation-page__layout,
   .accreditation-steps,
@@ -359,6 +411,31 @@
 
   .api-accreditation-detail dl {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .accreditation-request-modal .api-accreditation-detail > header {
+    flex-wrap: wrap;
+  }
+
+  .accreditation-request-modal .api-accreditation-detail {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .accreditation-request-modal .api-accreditation-detail h2 {
+    font-size: 1.125rem;
+  }
+
+  .accreditation-request-modal .api-accreditation-detail dl {
+    gap: var(--space-1);
+  }
+
+  .accreditation-request-modal .api-accreditation-detail dl > div {
+    padding: 0.625rem;
+  }
+
+  .accreditation-request-modal__certificate .ui-button {
+    width: 100%;
   }
 
   .accreditation-request-form .ui-button {

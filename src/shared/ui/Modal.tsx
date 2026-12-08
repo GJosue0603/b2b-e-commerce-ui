@@ -10,6 +10,7 @@ export type ModalSize = 'sm' | 'md' | 'lg'
 
 export interface ModalProps {
   children: ReactNode
+  className?: string
   closeLabel?: string
   description?: string
   footer?: ReactNode
@@ -21,6 +22,7 @@ export interface ModalProps {
 
 export function Modal({
   children,
+  className,
   closeLabel = 'Cerrar diálogo',
   description,
   footer,
@@ -53,7 +55,7 @@ export function Modal({
     <dialog
       aria-describedby={description ? descriptionId : undefined}
       aria-labelledby={titleId}
-      className={`ui-modal ui-modal--${size}`}
+      className={`ui-modal ui-modal--${size}${className ? ` ${className}` : ''}`}
       onCancel={(event) => {
         event.preventDefault()
         onClose()

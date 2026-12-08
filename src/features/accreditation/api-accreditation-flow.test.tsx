@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { API_SESSION_STORAGE_KEY, clearApiAccessToken } from '../../api/access-token-store'
@@ -29,6 +29,68 @@ afterEach(() => {
 })
 
 describe('flujo PyME en modo API', () => {
+  it.each([true, false])('abre el modal de una solicitud pendiente con PDF disponible: %s', async (hasPdf) => {
+    const token = enableApiSession('COMPRADOR')
+    const request = {
+      id: '507f1f77bcf86cd799439011',
+      nombreEmpresa: 'Nexo Café',
+      identificacionEmpresa: '3-101',
+      estado: 'Pendiente',
+      fechaCreacion: '2026-12-08T00:00:00Z',
+      fechaModificacion: '2026-12-08T00:00:00Z',
+    }
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({
+        cantidadTotalDeItems: 1, items: [request], numeroDePagina: 1, cantidadPorPagina: 10, totalDePaginas: 1,
+      }))
+      .mockResolvedValueOnce(jsonResponse(request))
+      .mockResolvedValueOnce(hasPdf
+        ? new Response('%PDF-demo', { headers: { 'Content-Type': 'application/pdf' } })
+        : jsonResponse('No se encontró la constancia PYME.', 404))
+    vi.stubGlobal('fetch', fetcher)
+    const user = userEvent.setup()
+    renderTestApp('/acreditacion/estado')
+
+    await user.click(await screen.findByRole('button', { name: 'Ver detalle' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Detalle de la solicitud' })
+    expect(await within(dialog).findByText('Tu solicitud está a la espera de revisión administrativa.')).toBeVisible()
+
+    if (hasPdf) {
+      expect(await within(dialog).findByRole('button', { name: 'Descargar constancia PDF' })).toBeVisible()
+    } else {
+      await waitFor(() => {
+        expect(fetcher).toHaveBeenCalledTimes(3)
+        expect(within(dialog).queryByText('Comprobando disponibilidad de la constancia…')).toBeNull()
+      })
+      expect(within(dialog).queryByText('La constancia PDF no está disponible.')).toBeNull()
+      expect(within(dialog).queryByRole('button', { name: 'Descargar constancia PDF' })).toBeNull()
+    }
+    const [url, options] = fetcher.mock.calls[2]!
+    expect(url).toBe(`/v1/solicitudes-pyme/${request.id}/constancia`)
+    expect(new Headers(options?.headers).get('Authorization')).toBe(`Bearer ${token}`)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar detalle' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Ver detalle' })).toBeVisible()
+  })
+
+  it('abre el historial real desde el navbar del comprador', async () => {
+    enableApiSession('COMPRADOR')
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({ cantidadTotalDeItems: 0, items: [], numeroDePagina: 1, cantidadPorPagina: 10, totalDePaginas: 0 }),
+    )
+    vi.stubGlobal('fetch', fetcher)
+    const user = userEvent.setup()
+    const { router } = renderTestApp('/')
+
+    const navigation = await screen.findByRole('navigation', { name: 'Navegación de la tienda' })
+    await user.click(within(navigation).getByRole('link', { name: 'Acreditación PYME' }))
+
+    expect(await screen.findByText('Todavía no tienes solicitudes de acreditación registradas.')).toBeVisible()
+    expect(router.state.location.pathname).toBe('/acreditacion/estado')
+    expect(fetcher.mock.calls[0]?.[0]).toContain('/v1/solicitudes-pyme?mias=true')
+  })
+
   it('envía la solicitud multipart y continúa al historial real', async () => {
     const token = enableApiSession('COMPRADOR')
     const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = []

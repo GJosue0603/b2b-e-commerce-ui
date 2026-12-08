@@ -12,7 +12,10 @@ export function getPymeErrorMessage(reason: unknown, fallback = 'No fue posible 
 }
 
 export async function downloadPymeCertificate(id: string): Promise<void> {
-  const blob = await pymeApi.downloadCertificate(id)
+  savePymeCertificate(id, await pymeApi.downloadCertificate(id))
+}
+
+export function savePymeCertificate(id: string, blob: Blob): void {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
