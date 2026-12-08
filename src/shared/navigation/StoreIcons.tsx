@@ -48,3 +48,11 @@ export function SearchIcon(props: StoreIconProps) {
     </svg>
   )
 }
+
+export function FilterIcon(props: StoreIconProps) {
+  return (
+    <svg {...sharedIconProps} {...props}>
+      <path d="M3 4h18l-7 8v6l-4 2v-8z" />
+    </svg>
+  )
+}

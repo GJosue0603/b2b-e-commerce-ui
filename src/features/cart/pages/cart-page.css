@@ -12,7 +12,7 @@
   justify-content: space-between;
 }
 
-.cart-page__header span {
+.cart-page__heading > span {
   color: var(--color-primary);
   font-size: 0.75rem;
   font-weight: 750;

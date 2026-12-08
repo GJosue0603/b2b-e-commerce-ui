@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { AcreditacionPyme, SolicitudPyme } from '../../../domain'
 import { useAppServices } from '../../../app/services'
-import { Alert, Button, Skeleton } from '../../../shared/ui'
+import { Alert, Button, Notification, Skeleton } from '../../../shared/ui'
+import { Badge, Modal, TablePagination } from '../../../shared/ui'
+import { pymeApi, type ApiPage, type ApiPymeRequest } from '../../../api/services'
 import type { AsyncState } from '../../../services'
 import type { DemoScenarioId } from '../../../services'
 import { useAuth } from '../../auth/state'
-import { AccreditationHistory, AccreditationStatusCard } from '../components'
+import { AccreditationHistory, AccreditationRequestForm, AccreditationStatusCard } from '../components'
+import { AccreditationRequestModalContent } from '../components/AccreditationRequestModalContent'
+import { getPymeErrorMessage } from '../api-accreditation'
+import { useCreatePymeRequest } from '../useCreatePymeRequest'
 import {
   resolveAccreditationStatus,
   type AccreditationDisplayStatus,
@@ -94,17 +99,7 @@ export function AccreditationStatusPage() {
   }, [authMode, load])
 
   if (authMode === 'api') {
-    return (
-      <div className="container accreditation-page accreditation-status-page">
-        <header className="accreditation-page__header">
-          <h1>Mi acreditación PYME o MicroPYME</h1>
-        </header>
-        <Alert title="Acreditación solo demostrativa" variant="info">
-          El backend aún no tiene endpoints de acreditación. No se mostrarán
-          estados ni solicitudes simuladas junto a una sesión API.
-        </Alert>
-      </div>
-    )
+    return <ApiAccreditationStatusPage />
   }
 
   return (
@@ -117,14 +112,11 @@ export function AccreditationStatusPage() {
         </p>
       </header>
       <Alert title="Vista de demostración">
-        Los estados y solicitudes provienen de mocks locales. El backend aún
-        no ofrece endpoints de acreditación.
+        Los estados y solicitudes de esta sesión provienen de mocks locales.
+        Activa VITE_AUTH_MODE=api para consultar registros persistentes.
       </Alert>
       {submitted && (
-        <Alert title="Solicitud registrada" variant="success">
-          Se guardó como Pendiente en los datos demostrativos. Todavía no activa
-          PrecioPyme.
-        </Alert>
+        <Notification title="Solicitud registrada" variant="success" message="Tu solicitud quedó pendiente en los datos demostrativos." />
       )}
       {state.status === 'loading' && (
         <Skeleton label="Consultando acreditación" lines={5} />
@@ -140,6 +132,105 @@ export function AccreditationStatusPage() {
       {state.status === 'success' && (
         <AccreditationContent data={state.data} onPreview={preview} />
       )}
+    </div>
+  )
+}
+
+const apiStatusVariants = { Aprobada: 'success', Pendiente: 'warning', Rechazada: 'danger' } as const
+
+function ApiAccreditationStatusPage() {
+  const createFormId = useId()
+  const [page, setPage] = useState(1)
+  const [reload, setReload] = useState(0)
+  const [result, setResult] = useState<ApiPage<ApiPymeRequest>>()
+  const [selectedId, setSelectedId] = useState<string>()
+  const [createOpen, setCreateOpen] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const apiRequest = useCreatePymeRequest(() => {
+    setCreateOpen(false)
+    setPage(1)
+    setReload((value) => value + 1)
+  })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    async function load() {
+      setLoading(true)
+      setError('')
+      try {
+        const response = await pymeApi.list({ mias: true, numeroDePagina: page, cantidadPorPagina: 10 }, signal)
+        if (!signal.aborted) setResult(response)
+      } catch (reason) {
+        if (!signal.aborted) setError(getPymeErrorMessage(reason, 'No fue posible consultar tus solicitudes.'))
+      } finally {
+        if (!signal.aborted) setLoading(false)
+      }
+    }
+
+    const timer = window.setTimeout(() => void load(), 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [page, reload])
+
+  return (
+    <div className="container accreditation-page accreditation-status-page">
+      <header className="accreditation-page__header accreditation-status-page__header">
+        <div>
+          <h1>Mis solicitudes de acreditación PYME</h1>
+          <p>Consulta el estado administrativo y la constancia enviada.</p>
+        </div>
+        <Button aria-haspopup="dialog" onClick={() => setCreateOpen(true)}>
+          Crear solicitud
+        </Button>
+      </header>
+      {error && <Alert title="No pudimos completar la consulta" variant="danger"><p>{error}</p><Button onClick={() => setReload((value) => value + 1)} size="sm" variant="secondary">Reintentar</Button></Alert>}
+      {loading && <Skeleton label="Consultando solicitudes" lines={5} />}
+      {!loading && result && result.items.length === 0 && <Alert title="Sin solicitudes">Todavía no tienes solicitudes de acreditación registradas.</Alert>}
+      {!loading && result && result.items.length > 0 && (
+        <section className="accreditation-history" aria-labelledby="api-history-title">
+          <h2 id="api-history-title">Historial de solicitudes</h2>
+          <div className="accreditation-history__scroll"><table><thead><tr><th>Expediente</th><th>Empresa</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+            {result.items.map((request) => request.id && <tr key={request.id}><td>{request.id}</td><td>{request.nombreEmpresa}</td><td><Badge variant={apiStatusVariants[request.estado]}>{request.estado}</Badge>{request.estado === 'Rechazada' && request.motivoRechazo && <small>{request.motivoRechazo}</small>}</td><td><Button aria-haspopup="dialog" onClick={() => setSelectedId(request.id ?? undefined)} size="sm" variant="secondary">Ver detalle</Button></td></tr>)}
+          </tbody></table></div>
+          <TablePagination currentPage={result.numeroDePagina} disabled={loading} itemLabel="solicitudes" label="Paginación del historial" onPageChange={setPage} pageSize={result.cantidadPorPagina} totalItems={result.cantidadTotalDeItems} totalPages={result.totalDePaginas} />
+        </section>
+      )}
+      <Modal
+        className="accreditation-request-modal accreditation-create-modal"
+        closeLabel="Cerrar formulario"
+        closeOnBackdrop={false}
+        dismissible={!apiRequest.submitting}
+        footer={createOpen && (
+          <Button aria-label="Enviar solicitud de acreditación" form={createFormId} loading={apiRequest.submitting} type="submit">
+            Enviar solicitud
+          </Button>
+        )}
+        onClose={() => setCreateOpen(false)}
+        open={createOpen}
+        title="Crear solicitud de acreditación PYME"
+      >
+        {createOpen && (
+          <AccreditationRequestForm
+            apiMode
+            externalSubmitFormId={createFormId}
+            loading={apiRequest.submitting}
+            onSubmit={apiRequest.submit}
+          />
+        )}
+      </Modal>
+      <Modal
+        className="accreditation-request-modal"
+        closeLabel="Cerrar detalle"
+        onClose={() => setSelectedId(undefined)}
+        open={Boolean(selectedId)}
+        title="Detalle de la solicitud"
+      >
+        {selectedId && <AccreditationRequestModalContent key={selectedId} requestId={selectedId} />}
+      </Modal>
     </div>
   )
 }

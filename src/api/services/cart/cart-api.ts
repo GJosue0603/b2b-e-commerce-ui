@@ -1,6 +1,6 @@
 import { apiClient, ApiResponseError } from '../../http-client'
 import type { ApiClient, ApiRequestOptions } from '../../http-client'
-import type { ApiCart, ApiCartItemRequest } from './contracts'
+import type { ApiCart, ApiCartItemRequest, ApiNewCartItemRequest } from './contracts'
 
 function isApiCart(value: unknown): value is ApiCart {
   if (typeof value !== 'object' || value === null || !('items' in value)) {
@@ -47,6 +47,21 @@ export function createCartApi(client: ApiClient = apiClient) {
       return requireCart(
         await client.get<ApiCart>('carrito', options),
         'consultar',
+      )
+    },
+
+    async addItem(
+      productId: string,
+      quantity: number,
+      options?: ApiRequestOptions,
+    ): Promise<ApiCart> {
+      return requireCart(
+        await client.post<ApiCart, ApiNewCartItemRequest>(
+          'carrito/items',
+          { productoId: productId, cantidad: quantity },
+          options,
+        ),
+        'agregar el producto al carrito',
       )
     },
 

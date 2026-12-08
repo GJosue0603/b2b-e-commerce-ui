@@ -15,9 +15,11 @@ import {
   DataTable,
   EmptyState,
   KpiCard,
+  Notification,
   Skeleton,
   TextField,
   TablePagination,
+  useToast,
   type DataTableColumn,
 } from '../../../shared/ui'
 import { getAdminApiErrorMessage } from '../../admin/admin-api-errors'
@@ -47,7 +49,7 @@ export function CategoriesPage() {
   const [editing, setEditing] = useState<Categoria | null>(null)
   const [pendingDeactivate, setPendingDeactivate] = useState<Categoria | null>(null)
   const [saving, setSaving] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  const notify = useToast()
   const [actionError, setActionError] = useState<string | null>(null)
 
   const reload = useCallback(async (signal?: AbortSignal) => {
@@ -148,7 +150,7 @@ export function CategoriesPage() {
       } else {
         await catalog.createCategory(input)
       }
-      setNotice(editing ? 'Categoría actualizada.' : 'Categoría creada.')
+      notify({ message: editing ? 'Categoría actualizada.' : 'Categoría creada.', variant: 'success' })
       setDialogOpen(false)
       setLoading(true)
       await reload()
@@ -175,7 +177,7 @@ export function CategoriesPage() {
       } else {
         await catalog.setCategoryActive(pendingDeactivate.id, false)
       }
-      setNotice('Categoría desactivada.')
+      notify({ message: 'Categoría desactivada.', variant: 'success' })
       setPendingDeactivate(null)
       setLoading(true)
       await reload()
@@ -230,8 +232,8 @@ export function CategoriesPage() {
       {apiMode && !canManageApiCategories && (
         <Alert title="Gestión en modo lectura">Las categorías son públicas, pero crear, editar y desactivar requiere autenticación API con rol ADMINISTRADOR.</Alert>
       )}
-      {notice && <Alert onDismiss={() => setNotice(null)} variant="success">{notice}</Alert>}
-      {(error || actionError) && <Alert variant="danger">{error ?? actionError}</Alert>}
+      {error && <Alert variant="danger">{error}</Alert>}
+      {actionError && <Notification variant="danger" message={actionError} />}
 
       <div className="vendor-kpis">
         <KpiCard label={pageInfo ? 'Total categorías' : 'Total categorías demo'} value={pageInfo?.cantidadTotalDeItems ?? categories.length} />

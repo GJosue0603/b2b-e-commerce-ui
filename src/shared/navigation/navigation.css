@@ -427,6 +427,8 @@
 .store-footer__group {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .store-footer__group h2 {
@@ -573,6 +575,19 @@
   .dashboard-header .store-header__mobile-menu {
     display: block;
   }
+
+  .store-footer__content {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .store-footer__brand {
+    grid-column: 1 / -1;
+  }
+
+  .store-footer__brand p {
+    max-width: none;
+  }
 }
 
 @media (max-width: 48rem) {
@@ -591,14 +606,6 @@
 
   .store-header__actions {
     margin-inline-start: auto;
-  }
-
-  .store-footer__content {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .store-footer__brand {
-    grid-column: 1 / -1;
   }
 
   .dashboard-sidebar {

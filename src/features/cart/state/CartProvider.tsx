@@ -319,8 +319,9 @@ function ApiCartProvider({
 
   const executeMutation = useCallback(
     async (
-      action: () => Promise<ApiCart | undefined>,
+      action: (cart: ApiCart) => Promise<ApiCart | undefined>,
       successMessage: string,
+      refreshOnConflict = true,
     ): Promise<CartMutationResult> => {
       if (!authApiAvailable) {
         return failure('El carrito API requiere la autenticación configurada en modo API.')
@@ -340,20 +341,37 @@ function ApiCartProvider({
 
       mutationPendingRef.current = true
       setMutationPending(true)
-      try {
-        const response = await action()
-        const nextServerCart = response ?? EMPTY_API_CART
-        setSnapshot({
-          items: toDomainItems(nextServerCart),
-          ownerKey,
-          sessionUser: user,
-          serverCart: nextServerCart,
-          status: 'success',
+      const applyServerCart = (nextServerCart: ApiCart) => {
+        setSnapshot((previous) => {
+          if (previous?.ownerKey !== ownerKey || previous.sessionUser !== user) return previous
+          return {
+            items: toDomainItems(nextServerCart),
+            ownerKey,
+            sessionUser: user,
+            serverCart: nextServerCart,
+            status: 'success',
+          }
         })
+      }
+
+      try {
+        const response = await action(current.serverCart)
+        applyServerCart(response ?? EMPTY_API_CART)
         return success(successMessage)
       } catch (reason) {
-        if (reason instanceof ApiHttpError && reason.status === 401) {
-          await signOut()
+        if (reason instanceof ApiHttpError) {
+          if (reason.status === 401) {
+            await signOut()
+          } else if (refreshOnConflict && (reason.status === 409 || reason.status === 404)) {
+            try {
+              applyServerCart(await cartApi.getCart())
+            } catch (refreshError) {
+              if (refreshError instanceof ApiHttpError && refreshError.status === 401) {
+                await signOut()
+              }
+              // Keep the original server message and the last confirmed cart.
+            }
+          }
         }
         return failure(getCartErrorMessage(reason))
       } finally {
@@ -375,17 +393,17 @@ function ApiCartProvider({
       }
       // The backend checks stock authoritatively because catalog stock may be stale.
       void availableStock
-      const existingQuantity =
-        serverCart?.items.find((item) => item.productoId === productId)
-          ?.cantidad ?? 0
-      // PUT replaces quantity, so adding units must send the desired final total.
-      const desiredQuantity = existingQuantity + quantity
       return executeMutation(
-        () => cartApi.setItemQuantity(productId, desiredQuantity),
+        (cart) => {
+          const existing = cart.items.find((item) => item.productoId === productId)
+          return existing
+            ? cartApi.setItemQuantity(productId, existing.cantidad + quantity)
+            : cartApi.addItem(productId, quantity)
+        },
         'Producto agregado al carrito.',
       )
     },
-    [executeMutation, serverCart],
+    [executeMutation],
   )
 
   const updateQuantity = useCallback(
@@ -428,6 +446,11 @@ function ApiCartProvider({
     [executeMutation],
   )
 
+  const refresh = useCallback(
+    () => executeMutation(() => cartApi.getCart(), 'Carrito actualizado.', false),
+    [executeMutation],
+  )
+
   const value = useMemo<CartContextValue>(
     () => ({
       addItem,
@@ -437,6 +460,7 @@ function ApiCartProvider({
       items,
       mode: 'api',
       mutationPending,
+      refresh,
       removeItem,
       serverCart,
       status,
@@ -448,6 +472,7 @@ function ApiCartProvider({
       errorMessage,
       items,
       mutationPending,
+      refresh,
       removeItem,
       serverCart,
       status,

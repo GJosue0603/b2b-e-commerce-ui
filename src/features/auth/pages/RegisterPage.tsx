@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { routePatterns } from '../../../app/router/paths'
-import { Alert, Button, TextField } from '../../../shared/ui'
+import { Alert, Button, Notification, TextField } from '../../../shared/ui'
 import { useAuth } from '../state'
 import {
   validateRegistration,
@@ -106,7 +106,7 @@ export function RegisterPage() {
         </p>
       </header>
       {result && (
-        <Alert
+        <Notification
           title={
             result.ok
               ? authMode === 'api'
@@ -115,38 +115,33 @@ export function RegisterPage() {
               : 'No pudimos crear la cuenta'
           }
           variant={result.ok ? 'success' : 'danger'}
-        >
-          {result.ok ? (
-            authMode === 'api'
-              ? result.message
-              : <span>Ya puedes comprar o consultar <Link to={routePatterns.account}>Mi cuenta</Link>.</span>
-          ) : (
-            result.message
-          )}
-        </Alert>
+          message={result.ok && authMode === 'demo' ? 'Ya puedes comprar o consultar tu cuenta.' : result.message}
+        />
       )}
       {pendingEmail && isVerified ? (
-        <Alert title="Correo verificado" variant="success">
-          <p>Ahora inicia sesión para acceder a tu cuenta.</p>
-          <Link to={routePatterns.signIn}>Ir a iniciar sesión</Link>
-        </Alert>
+        <>
+          <Notification title="Correo verificado" variant="success" message="Ahora puedes iniciar sesión." />
+          <Alert>
+            <p>Ahora inicia sesión para acceder a tu cuenta.</p>
+            <Link to={routePatterns.signIn}>Ir a iniciar sesión</Link>
+          </Alert>
+        </>
       ) : pendingEmail ? (
         <>
           <Alert title="Revisa tu correo" variant="info">
             Ingresa el código de seis dígitos enviado a {pendingEmail}. El
             registro no inicia sesión automáticamente.
           </Alert>
-          {verificationResult && (
-            <Alert
+          {verificationResult && !verificationResult.message.startsWith('Ingresa') && (
+            <Notification
               title={
                 verificationResult.ok
                   ? 'Verificación completada'
                   : 'No pudimos verificar el correo'
               }
               variant={verificationResult.ok ? 'success' : 'danger'}
-            >
-              {verificationResult.message}
-            </Alert>
+              message={verificationResult.message}
+            />
           )}
           <form className="auth-form" noValidate onSubmit={handleVerify}>
             <TextField

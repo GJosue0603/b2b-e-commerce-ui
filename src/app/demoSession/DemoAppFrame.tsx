@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router-dom'
+import { ToastProvider } from '../../shared/ui'
 
 export function DemoAppFrame() {
-  return <Outlet />
+  return <ToastProvider><Outlet /></ToastProvider>
 }

@@ -3,12 +3,14 @@ import { Link, useNavigate } from 'react-router-dom'
 import { routePatterns } from '../../../app/router/paths'
 import { useAppServices } from '../../../app/services'
 import { useDemoSession } from '../../../app/demoSession'
-import { Alert, Badge } from '../../../shared/ui'
+import { Alert, Badge, useToast } from '../../../shared/ui'
 import {
   AccreditationRequestForm,
   type AccreditationRequestValues,
 } from '../components'
 import { useAuth } from '../../auth/state'
+import { getPymeErrorMessage } from '../api-accreditation'
+import { useCreatePymeRequest } from '../useCreatePymeRequest'
 import './accreditation-page.css'
 
 export function AccreditationRequestPage() {
@@ -17,20 +19,23 @@ export function AccreditationRequestPage() {
   const { retry } = useDemoSession()
   const { authMode, user } = useAuth()
   const [loading, setLoading] = useState(false)
-  const [submitError, setSubmitError] = useState('')
+  const notify = useToast()
+  const apiRequest = useCreatePymeRequest((request) => {
+    navigate(routePatterns.accreditationStatus, {
+      replace: true,
+      state: { submittedRequestId: request.id },
+    })
+  })
 
   const submitRequest = async (values: AccreditationRequestValues) => {
-    if (!user || authMode === 'api') return
+    if (!user || loading) return
     setLoading(true)
-    setSubmitError('')
     try {
       const request = await pyme.submitRequest({
-        actividadEconomica: values.actividadEconomica,
-        documentos: values.documentos.map(
-          (file) => `local-demo://${encodeURIComponent(file.name)}`,
-        ),
-        identificacionNegocio: values.identificacionNegocio,
-        nombreComercial: values.nombreComercial,
+        actividadEconomica: values.observaciones || 'No indicada',
+        documentos: [`local-demo://${encodeURIComponent(values.constancia.name)}`],
+        identificacionNegocio: values.identificacionEmpresa,
+        nombreComercial: values.nombreEmpresa,
         usuarioId: user.id,
       })
       await retry()
@@ -39,11 +44,7 @@ export function AccreditationRequestPage() {
         state: { submittedRequestId: request.id },
       })
     } catch (reason) {
-      setSubmitError(
-        reason instanceof Error
-          ? reason.message
-          : 'No fue posible registrar la solicitud demostrativa.',
-      )
+      notify({ message: getPymeErrorMessage(reason, 'No fue posible registrar la solicitud.'), variant: 'danger' })
     } finally {
       setLoading(false)
     }
@@ -55,10 +56,15 @@ export function AccreditationRequestPage() {
         <header className="accreditation-page__header">
           <h1>Solicitar acreditación PYME o MicroPYME</h1>
         </header>
-        <Alert title="Acreditación solo demostrativa" variant="info">
-          El backend aún no tiene endpoints de acreditación. No se mostrarán ni
-          guardarán solicitudes simuladas junto a una sesión API.
+        <Alert title="Antes de enviar" variant="info">
+          Adjunta una constancia PDF menor o igual a 10 000 000 bytes. Solo
+          puedes mantener una solicitud pendiente y no puedes solicitar si ya
+          tienes una acreditación vigente.
         </Alert>
+        <section className="accreditation-card" aria-labelledby="request-form-title">
+          <h2 id="request-form-title">Datos de la empresa</h2>
+          <AccreditationRequestForm apiMode loading={apiRequest.submitting} onSubmit={apiRequest.submit} />
+        </section>
       </div>
     )
   }
@@ -80,11 +86,11 @@ export function AccreditationRequestPage() {
       </header>
       <Alert title="Importante" variant="info">
         Enviar una solicitud no habilita inmediatamente PrecioPyme. Los archivos
-        no se cargan a servicios externos.
+        se conservan solo en el entorno demostrativo.
       </Alert>
       <Alert title="Modo de demostración">
-        La solicitud se guarda solo en el repositorio local de mocks; el backend
-        aún no ofrece este endpoint.
+        La solicitud se guarda solo en el repositorio local de mocks. Activa
+        VITE_AUTH_MODE=api para usar el flujo persistente.
       </Alert>
       <div className="accreditation-page__layout">
         <section className="accreditation-card" aria-labelledby="request-form-title">
@@ -92,7 +98,6 @@ export function AccreditationRequestPage() {
           <AccreditationRequestForm
             loading={loading}
             onSubmit={submitRequest}
-            submitError={submitError}
           />
         </section>
         <aside className="accreditation-card accreditation-card--aside">

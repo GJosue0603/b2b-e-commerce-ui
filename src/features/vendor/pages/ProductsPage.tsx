@@ -12,6 +12,7 @@ import {
   DataTable,
   EmptyState,
   KpiCard,
+  Notification,
   TablePagination,
   Select,
   Skeleton,
@@ -144,8 +145,9 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
             el backend; no existen endpoints de gestión de productos.
           </Alert>
         )}
-        {!apiMode && searchParams.get('guardado') && <Alert variant="success">El producto se guardó en el repositorio mock y ya está disponible según su estado.</Alert>}
-      {(error || actionError) && <Alert variant="danger">{error ?? actionError}</Alert>}
+        {!apiMode && searchParams.get('guardado') && <Notification variant="success" message="El producto se guardó en el repositorio mock y ya está disponible según su estado." />}
+      {error && <Alert variant="danger">{error}</Alert>}
+      {actionError && <Notification variant="danger" message={actionError} />}
 
       <div className="vendor-kpis">
         <KpiCard detail="Visibles en la tienda" label="Productos activos" tone="success" value={products.filter((product) => product.activo).length} />

@@ -75,6 +75,10 @@ function CartProbe() {
       <span data-testid="cart-total">{cart.serverCart?.total ?? 'none'}</span>
       <span data-testid="cart-pending">{String(cart.mutationPending)}</span>
       <span data-testid="cart-error">{cart.errorMessage ?? ''}</span>
+      <span data-testid="cart-lines">{cart.items.length}</span>
+      <button onClick={() => void report(cart.addItem(productId, 1, 10))}>
+        Agregar una unidad
+      </button>
       <button onClick={() => void report(cart.addItem(productId, 3, 10))}>
         Agregar tres
       </button>
@@ -85,6 +89,7 @@ function CartProbe() {
         Eliminar item
       </button>
       <button onClick={() => void report(cart.clear())}>Vaciar todo</button>
+      {cart.refresh && <button onClick={() => void report(cart.refresh!())}>Actualizar carrito</button>}
       <output>{result}</output>
     </>
   )
@@ -133,6 +138,39 @@ afterEach(() => {
 })
 
 describe('carrito API', () => {
+  it('crea la primera línea con POST y agrega la segunda unidad mediante PUT', async () => {
+    const firstCart: ApiCart = {
+      items: [{ ...initialCart.items[0]!, cantidad: 1, subtotal: 100 }],
+      total: 100,
+    }
+    const { requests } = renderApiCart({
+      responses: [
+        jsonResponse({ items: [], total: 0 }),
+        jsonResponse(firstCart, 201),
+        jsonResponse(initialCart),
+      ],
+    })
+    const user = userEvent.setup()
+    const add = screen.getByRole('button', { name: 'Agregar una unidad' })
+
+    expect(await screen.findByText('success')).toBeVisible()
+    await user.click(add)
+    expect(await screen.findByText('ok:Producto agregado al carrito.')).toBeVisible()
+    expect(requests[1]?.input).toBe('/v1/carrito/items')
+    expect(requests[1]?.init?.method).toBe('POST')
+    expect(requests[1]?.init?.body).toBe(JSON.stringify({ productoId: productId, cantidad: 1 }))
+    expect(screen.getByTestId('cart-count')).toHaveTextContent('1')
+    expect(screen.getByTestId('cart-total')).toHaveTextContent('100')
+
+    await user.click(add)
+    expect(requests[2]?.input).toBe(`/v1/carrito/items/${productId}`)
+    expect(requests[2]?.init?.method).toBe('PUT')
+    expect(requests[2]?.init?.body).toBe(JSON.stringify({ cantidad: 2 }))
+    expect(screen.getByTestId('cart-lines')).toHaveTextContent('1')
+    expect(screen.getByTestId('cart-count')).toHaveTextContent('2')
+    expect(screen.getByTestId('cart-total')).toHaveTextContent('200')
+  })
+
   it('carga del servidor y suma las unidades existentes al PUT', async () => {
     const updatedCart: ApiCart = {
       items: [{ ...initialCart.items[0]!, cantidad: 5, subtotal: 500 }],
@@ -171,6 +209,8 @@ describe('carrito API', () => {
     await user.click(screen.getByRole('button', { name: 'Fijar cuatro' }))
 
     expect(await screen.findByText('ok:Cantidad actualizada.')).toBeVisible()
+    expect(requests[1]?.input).toBe(`/v1/carrito/items/${productId}`)
+    expect(requests[1]?.init?.method).toBe('PUT')
     expect(requests[1]?.init?.body).toBe(JSON.stringify({ cantidad: 4 }))
     expect(screen.getByTestId('cart-count')).toHaveTextContent('4')
   })
@@ -192,9 +232,9 @@ describe('carrito API', () => {
     expect(screen.getByTestId('cart-total')).toHaveTextContent('0')
   })
 
-  it('vacía el estado local solo después de recibir 204', async () => {
+  it('vacía el estado local después de recibir la confirmación 200', async () => {
     const { requests } = renderApiCart({
-      responses: [jsonResponse(initialCart), new Response(null, { status: 204 })],
+      responses: [jsonResponse(initialCart), jsonResponse('El carrito se vació correctamente.')],
     })
     const user = userEvent.setup()
 
@@ -240,10 +280,11 @@ describe('carrito API', () => {
   })
 
   it('conserva el carrito del servidor y muestra el conflicto de stock', async () => {
-    renderApiCart({
+    const { requests } = renderApiCart({
       responses: [
         jsonResponse(initialCart),
         jsonResponse('Solo hay 3 unidades disponibles.', 409),
+        jsonResponse(initialCart),
       ],
     })
     const user = userEvent.setup()
@@ -258,6 +299,59 @@ describe('carrito API', () => {
     ).toBeVisible()
     expect(screen.getByTestId('cart-count')).toHaveTextContent('2')
     expect(screen.getByTestId('cart-total')).toHaveTextContent('200')
+    expect(requests[2]?.input).toBe('/v1/carrito')
+    expect(requests[2]?.init?.method).toBe('GET')
+  })
+
+  it('sincroniza una línea agregada en otra pestaña antes de reintentar', async () => {
+    const { requests } = renderApiCart({
+      responses: [
+        jsonResponse({ items: [], total: 0 }),
+        jsonResponse('El producto ya está en el carrito.', 409),
+        jsonResponse(initialCart),
+        jsonResponse({
+          items: [{ ...initialCart.items[0]!, cantidad: 3, subtotal: 300 }],
+          total: 300,
+        }),
+      ],
+    })
+    const user = userEvent.setup()
+    const add = screen.getByRole('button', { name: 'Agregar una unidad' })
+
+    await screen.findByText('success')
+    await user.click(add)
+    expect(await screen.findByText('error:El producto ya está en el carrito.')).toBeVisible()
+    expect(screen.getByTestId('cart-count')).toHaveTextContent('2')
+    expect(requests[2]?.init?.method).toBe('GET')
+    expect(requests).toHaveLength(3)
+
+    await user.click(add)
+    expect(await screen.findByText('ok:Producto agregado al carrito.')).toBeVisible()
+    expect(requests[3]?.init?.method).toBe('PUT')
+    expect(requests[3]?.init?.body).toBe(JSON.stringify({ cantidad: 3 }))
+  })
+
+  it('permite consultar manualmente si la sincronización tras un 404 falla', async () => {
+    const { requests } = renderApiCart({
+      responses: [
+        jsonResponse(initialCart),
+        jsonResponse('El ítem no está en el carrito.', 404),
+        jsonResponse('No se pudo consultar.', 500),
+        jsonResponse({ items: [], total: 0 }),
+      ],
+    })
+    const user = userEvent.setup()
+
+    await screen.findByText('success')
+    await user.click(screen.getByRole('button', { name: 'Fijar cuatro' }))
+    expect(await screen.findByText('error:El ítem no está en el carrito.')).toBeVisible()
+    expect(screen.getByTestId('cart-count')).toHaveTextContent('2')
+
+    await user.click(screen.getByRole('button', { name: 'Actualizar carrito' }))
+    expect(await screen.findByText('ok:Carrito actualizado.')).toBeVisible()
+    expect(requests[3]?.input).toBe('/v1/carrito')
+    expect(requests[3]?.init?.method).toBe('GET')
+    expect(screen.getByTestId('cart-count')).toHaveTextContent('0')
   })
 
   it('convierte 401 en logout local después del rechazo del servidor', async () => {

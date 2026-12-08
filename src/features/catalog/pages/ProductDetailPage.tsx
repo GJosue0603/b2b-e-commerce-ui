@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { AcreditacionPyme, Producto } from '../../../domain'
 import { routePatterns } from '../../../app/router/paths'
-import { Alert, Button, EmptyState, Skeleton } from '../../../shared/ui'
+import { Alert, Button, EmptyState, Notification, Skeleton } from '../../../shared/ui'
 import { QuantitySelector } from '../../cart/components'
 import type { CartMutationResult } from '../../cart/state'
 import { PriceDisplay, ProductGallery, StockBadge } from '../components'
@@ -138,12 +138,11 @@ export function ProductDetailPage({
             </Button>
           </div>
           {cartMessage && (
-            <Alert
+            <Notification
               title={cartMessage.ok ? 'Carrito actualizado' : 'No se pudo agregar'}
               variant={cartMessage.ok ? 'success' : 'danger'}
-            >
-              {cartMessage.message}
-            </Alert>
+              message={cartMessage.message}
+            />
           )}
         </section>
       </div>

@@ -1,17 +1,22 @@
 import {
   useEffect,
+  useContext,
   useId,
   useRef,
   type MouseEvent,
   type ReactNode,
 } from 'react'
+import { ToastContext } from './toast-context'
 
 export type ModalSize = 'sm' | 'md' | 'lg'
 
 export interface ModalProps {
   children: ReactNode
+  className?: string
   closeLabel?: string
+  closeOnBackdrop?: boolean
   description?: string
+  dismissible?: boolean
   footer?: ReactNode
   onClose: () => void
   open: boolean
@@ -21,8 +26,11 @@ export interface ModalProps {
 
 export function Modal({
   children,
+  className,
   closeLabel = 'Cerrar diálogo',
+  closeOnBackdrop = true,
   description,
+  dismissible = true,
   footer,
   onClose,
   open,
@@ -30,6 +38,7 @@ export function Modal({
   title,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const registerModal = useContext(ToastContext)?.registerModal
   const titleId = useId()
   const descriptionId = useId()
 
@@ -38,25 +47,25 @@ export function Modal({
 
     if (!dialog) return
 
-    if (open && !dialog.open) {
-      dialog.showModal()
-    } else if (!open && dialog.open) {
-      dialog.close()
+    if (open) {
+      if (!dialog.open) dialog.showModal()
+      return registerModal?.(dialog)
     }
-  }, [open])
+    if (dialog.open) dialog.close()
+  }, [open, registerModal])
 
   const handleBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
-    if (event.target === event.currentTarget) onClose()
+    if (dismissible && closeOnBackdrop && event.target === event.currentTarget) onClose()
   }
 
   return (
     <dialog
       aria-describedby={description ? descriptionId : undefined}
       aria-labelledby={titleId}
-      className={`ui-modal ui-modal--${size}`}
+      className={`ui-modal ui-modal--${size}${className ? ` ${className}` : ''}`}
       onCancel={(event) => {
         event.preventDefault()
-        onClose()
+        if (dismissible) onClose()
       }}
       onClick={handleBackdropClick}
       ref={dialogRef}
@@ -76,6 +85,7 @@ export function Modal({
           <button
             aria-label={closeLabel}
             className="ui-icon-button"
+            disabled={!dismissible}
             onClick={onClose}
             type="button"
           >

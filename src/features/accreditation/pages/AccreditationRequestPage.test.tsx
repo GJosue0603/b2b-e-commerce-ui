@@ -14,14 +14,11 @@ describe('AccreditationRequestPage', () => {
       }),
     )
 
-    expect(screen.getByText('Ingresa el nombre comercial.')).toBeVisible()
+    expect(screen.getByText('Ingresa el nombre de la empresa.')).toBeVisible()
     expect(
-      screen.getByText('Ingresa la identificación del negocio.'),
+      screen.getByText('Ingresa la identificación de la empresa.'),
     ).toBeVisible()
-    expect(screen.getByText('Selecciona la actividad económica.')).toBeVisible()
-    expect(
-      screen.getByText('Adjunta al menos un documento de respaldo.'),
-    ).toBeVisible()
+    expect(screen.getByText('Adjunta la constancia PYME en formato PDF.')).toBeVisible()
     expect(
       screen.getByText('Debes aceptar la declaración para continuar.'),
     ).toBeVisible()
@@ -37,17 +34,14 @@ describe('AccreditationRequestPage', () => {
       name: 'Solicitar acreditación PYME o MicroPYME',
     })
 
-    await user.type(screen.getByLabelText(/Nombre comercial/), 'Nexo Café')
+    await user.type(screen.getByLabelText(/Nombre de la empresa/), 'Nexo Café')
     await user.type(
-      screen.getByLabelText(/Identificación del negocio/),
+      screen.getByLabelText(/Identificación de la empresa/),
       '3-101-999999',
     )
-    await user.selectOptions(
-      screen.getByLabelText(/Actividad económica/),
-      'Comercio',
-    )
+    await user.type(screen.getByLabelText(/Observaciones/), 'Comercio')
     await user.upload(
-      screen.getByLabelText(/Documentos de respaldo/),
+      screen.getByLabelText(/Constancia PYME/),
       new File(['demo'], 'personeria.pdf', { type: 'application/pdf' }),
     )
     await user.click(screen.getByRole('checkbox'))

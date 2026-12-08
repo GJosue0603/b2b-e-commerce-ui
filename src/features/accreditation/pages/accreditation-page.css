@@ -9,6 +9,14 @@
   gap: var(--space-1);
 }
 
+.accreditation-status-page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 .accreditation-page__header h1,
 .accreditation-page__header p {
   margin: 0;
@@ -122,11 +130,6 @@
   padding: var(--space-2);
   border-radius: var(--radius-md);
   background: var(--color-background);
-}
-
-.accreditation-request-form__error {
-  margin: 0;
-  color: var(--color-danger);
 }
 
 .accreditation-request-form .ui-button {
@@ -284,9 +287,19 @@
   overflow-x: auto;
 }
 
+.accreditation-history {
+  min-width: 0;
+}
+
+.accreditation-history h2 {
+  font-size: clamp(1.0625rem, 2vw, 1.25rem);
+  line-height: 1.3;
+}
+
 .accreditation-history table {
   width: 100%;
   border-collapse: collapse;
+  font-size: 0.875rem;
 }
 
 .accreditation-history th,
@@ -297,13 +310,220 @@
   white-space: nowrap;
 }
 
+.accreditation-history th {
+  font-weight: 650;
+}
+
+.accreditation-history tbody td:first-child,
+.accreditation-history .ui-button--sm,
+.accreditation-history .table-pagination > span,
+.accreditation-history .ui-pagination__button {
+  font-size: 0.8125rem;
+}
+
+.accreditation-history tbody td:first-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.accreditation-history td small {
+  display: block;
+  max-width: 26rem;
+  margin-block-start: 0.35rem;
+  color: var(--color-danger);
+  white-space: normal;
+}
+
+.api-accreditation-detail {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.api-accreditation-detail > header {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.api-accreditation-detail h2,
+.api-accreditation-detail p {
+  margin: 0;
+}
+
+.api-accreditation-detail dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.api-accreditation-detail dl > div {
+  display: grid;
+  gap: 0.25rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+}
+
+.api-accreditation-detail dt {
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+  font-size: 0.75rem;
+}
+
+.api-accreditation-detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
+html:has(.accreditation-request-modal[open]),
+body:has(.accreditation-request-modal[open]) {
+  overflow: hidden;
+}
+
+.accreditation-request-modal .ui-modal__panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2 * var(--space-2));
+}
+
+.accreditation-request-modal .ui-modal__body {
+  display: grid;
+  gap: clamp(var(--space-2), 3vw, var(--space-3));
+  min-height: 0;
+  max-height: none;
+  padding: clamp(var(--space-2), 3vw, var(--space-4));
+  overscroll-behavior: contain;
+}
+
+.ui-modal.accreditation-request-modal {
+  max-width: 46rem;
+}
+
+.accreditation-request-modal .ui-modal__header {
+  padding-inline: clamp(var(--space-2), 3vw, var(--space-4));
+}
+
+.accreditation-request-modal .ui-icon-button {
+  flex-shrink: 0;
+}
+
+.accreditation-request-modal .api-accreditation-detail h2 {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.accreditation-request-modal .api-accreditation-detail dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.accreditation-request-modal .api-accreditation-detail__observations {
+  grid-column: 1 / -1;
+}
+
+.accreditation-request-modal .api-accreditation-detail__observations dd {
+  white-space: pre-wrap;
+}
+
+.accreditation-request-modal__certificate-status {
+  margin: 0;
+}
+
+.accreditation-create-modal {
+  --create-modal-padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.ui-modal.accreditation-create-modal {
+  max-width: 40rem;
+}
+
+.accreditation-create-modal .ui-modal__header,
+.accreditation-create-modal .ui-modal__body,
+.accreditation-create-modal .ui-modal__footer {
+  padding: var(--create-modal-padding);
+}
+
+.accreditation-create-modal .ui-modal__header,
+.accreditation-create-modal .ui-modal__footer {
+  padding-block: 0.75rem;
+}
+
+.accreditation-create-modal .ui-modal__title {
+  margin: 0;
+  font-size: clamp(1rem, 2.4vw, 1.125rem);
+  line-height: 1.3;
+}
+
+.accreditation-create-modal .accreditation-request-form {
+  gap: 0.875rem;
+  font-size: 0.875rem;
+}
+
+.accreditation-create-modal .accreditation-request-form__row {
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.accreditation-create-modal .ui-field {
+  align-content: start;
+}
+
+.accreditation-create-modal .ui-textarea {
+  min-height: 4.5rem;
+}
+
+.accreditation-create-modal .accreditation-request-form__declaration {
+  padding: 0.625rem 0.75rem;
+  line-height: 1.4;
+}
+
+.accreditation-create-modal .accreditation-request-form__declaration input {
+  flex: none;
+  margin: 0.1875rem 0 0;
+}
+
+@media (min-width: 36rem) {
+  .accreditation-create-modal .accreditation-request-form__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 48rem) {
+  .accreditation-history {
+    padding: var(--space-2);
+  }
+
   .accreditation-page__layout,
   .accreditation-steps,
   .accreditation-status-summary,
   .accreditation-request-form__row,
   .accreditation-status-card__details {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .api-accreditation-detail dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .accreditation-request-modal .api-accreditation-detail > header {
+    flex-wrap: wrap;
+  }
+
+  .accreditation-request-modal .api-accreditation-detail {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .accreditation-request-modal .api-accreditation-detail dl {
+    gap: var(--space-1);
+  }
+
+  .accreditation-request-modal .api-accreditation-detail dl > div {
+    padding: 0.625rem;
+  }
+
+  .accreditation-request-modal__certificate .ui-button {
+    width: 100%;
   }
 
   .accreditation-request-form .ui-button {

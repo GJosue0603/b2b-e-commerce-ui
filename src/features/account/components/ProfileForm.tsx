@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { Usuario } from '../../../domain'
 import type { BuyerProfileInput } from '../../../services'
-import { Alert, Button, TextField } from '../../../shared/ui'
+import { Button, Notification, TextField } from '../../../shared/ui'
 import { validateBuyerProfile } from '../../auth/validation'
 
 export interface ProfileFormProps {
@@ -45,12 +45,11 @@ export function ProfileForm({ loading = false, onSave, user }: ProfileFormProps)
   return (
     <form className="profile-form" noValidate onSubmit={handleSubmit}>
       {result && (
-        <Alert
+        <Notification
           title={result.ok ? 'Datos actualizados' : 'No pudimos guardar'}
           variant={result.ok ? 'success' : 'danger'}
-        >
-          {result.ok ? 'Los cambios ya se reflejan en tu sesión demostrativa.' : result.message}
-        </Alert>
+          message={result.ok ? 'Los cambios ya se reflejan en tu sesión demostrativa.' : result.message}
+        />
       )}
       <div className="profile-form__row">
         <TextField
