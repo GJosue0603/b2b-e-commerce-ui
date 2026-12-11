@@ -261,6 +261,21 @@
   color: color-mix(in srgb, var(--color-text) 58%, transparent);
 }
 
+.admin-orders-toolbar .ui-field {
+  width: min(100%, 18rem);
+}
+
+.admin-orders-table {
+  min-width: 72rem;
+}
+
+.admin-orders-table__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+}
+
 .admin-table__action {
   display: inline-flex;
   padding: 0.45rem 0.75rem;

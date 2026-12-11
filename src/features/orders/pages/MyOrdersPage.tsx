@@ -4,25 +4,17 @@ import { Alert, EmptyState, Skeleton } from '../../../shared/ui'
 import { useAuth } from '../../auth/state'
 import { OrderDetail } from '../components'
 import { useMyOrders } from '../hooks/useMyOrders'
+import { ApiMyOrdersPage } from './ApiMyOrdersPage'
 import './orders-page.css'
 
 export function MyOrdersPage() {
-  const { authMode, user } = useAuth()
-  const state = useMyOrders(authMode === 'demo' ? user?.id : undefined)
+  const { authMode } = useAuth()
+  return authMode === 'api' ? <ApiMyOrdersPage /> : <DemoMyOrdersPage />
+}
 
-  if (authMode === 'api') {
-    return (
-      <div className="container orders-page">
-        <header>
-          <h1>Mis pedidos</h1>
-        </header>
-        <Alert title="Pedidos no disponibles en la API" variant="info">
-          Este módulo solo consulta pedidos de pagos demostrativos. El backend
-          aún no ofrece endpoints de pedidos ni pagos.
-        </Alert>
-      </div>
-    )
-  }
+function DemoMyOrdersPage() {
+  const { user } = useAuth()
+  const state = useMyOrders(user?.id)
 
   return (
     <div className="container orders-page">
