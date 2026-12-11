@@ -44,6 +44,10 @@
   grid-template-columns: minmax(14rem, 30rem);
 }
 
+.vendor-filters--category {
+  grid-template-columns: minmax(24rem, 4fr) minmax(14rem, 1fr);
+}
+
 .vendor-product-cell {
   display: flex;
   min-width: 15rem;
