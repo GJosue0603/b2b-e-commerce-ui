@@ -16,6 +16,7 @@ import { resolveCatalogDataMode } from '../../catalog/hooks/useCatalogReader'
 import { useCartProducts } from '../../cart/hooks/useCartProducts'
 import { useCart } from '../../cart/state'
 import { createMockOrderFromApprovedPayment } from '../usecases'
+import { ApiPaymentResultPage } from './ApiPaymentResultPage'
 import './payment-result-page.css'
 
 type PaymentResultState =
@@ -29,14 +30,27 @@ export interface PaymentResultPageProps {
 }
 
 export function PaymentResultPage({ accreditation }: PaymentResultPageProps) {
+  const { authMode } = useAuth()
+  const cart = useCart()
+  const catalogMode = resolveCatalogDataMode()
+  const anyApiMode = authMode === 'api' || cart.mode === 'api' || catalogMode === 'api'
+  const allApiModes = authMode === 'api' && cart.mode === 'api' && catalogMode === 'api'
+
+  if (anyApiMode) {
+    if (allApiModes) return <ApiPaymentResultPage />
+    return (
+      <PaymentError message="La confirmación requiere autenticación, catálogo y carrito en modo API. No se consultará el flujo demo ni se mostrará un pago aprobado." />
+    )
+  }
+
+  return <DemoPaymentResultPage accreditation={accreditation} />
+}
+
+function DemoPaymentResultPage({ accreditation }: PaymentResultPageProps) {
   const { orders, paymentGateway } = useAppServices()
-  const { authMode, user } = useAuth()
+  const { user } = useAuth()
   const cart = useCart()
   const productsState = useCartProducts()
-  const apiModeActive =
-    authMode === 'api' ||
-    cart.mode === 'api' ||
-    resolveCatalogDataMode() === 'api'
   const [searchParams] = useSearchParams()
   const [state, setState] = useState<PaymentResultState>({
     status: 'verifying',
@@ -52,7 +66,6 @@ export function PaymentResultPage({ accreditation }: PaymentResultPageProps) {
 
   useEffect(() => {
     if (settledRef.current) return
-    if (apiModeActive) return
     if (
       !user ||
       cart.status !== 'success' ||
@@ -135,7 +148,6 @@ export function PaymentResultPage({ accreditation }: PaymentResultPageProps) {
     }
   }, [
     accreditation,
-    apiModeActive,
     cart,
     orders,
     outcome,
@@ -144,12 +156,6 @@ export function PaymentResultPage({ accreditation }: PaymentResultPageProps) {
     productsState.status,
     user,
   ])
-
-  if (apiModeActive) {
-    return (
-      <PaymentError message="Checkout y pagos solo están disponibles en modo demostrativo. No se inició ni persistió una compra." />
-    )
-  }
 
   if (cart.status === 'error' || productsState.status === 'error') {
     return <PaymentError message="No pudimos preparar la simulación de pago." />

@@ -147,8 +147,28 @@ Las cuentas demo no funcionan cuando `VITE_AUTH_MODE=api`.
 | Carrito | API real en modo `api` |
 | Directorio administrativo de usuarios | API real; requiere `ADMINISTRADOR` |
 | Gestión administrativa de categorías | API real; requiere `ADMINISTRADOR` |
-| Perfil, acreditación PYME, checkout, pagos y pedidos | Simulados o no disponibles en la API |
+| Checkout y pagos | API real en modo `api`; autorización externa en PayPal Sandbox |
+| Perfil, acreditación PYME y pedidos | Simulados o no disponibles en la API |
 | Reportes | Datos demo |
+
+### Checkout y pagos
+
+Con `VITE_AUTH_MODE`, `VITE_CATALOG_DATA_MODE` y `VITE_CART_DATA_MODE` en `api`,
+el checkout inicia `POST /v1/pagos` con el JWT y un `Idempotency-Key` UUID, sin
+enviar total ni artículos. El backend calcula el monto y el tipo de cambio. La
+aprobación ocurre en la página segura de PayPal Sandbox. Al regresar,
+`POST /v1/pagos/{pagoId}/captura` confirma la captura; el frontend no llama
+endpoints de pedidos ni vacía el carrito por separado. Los montos CRC/USD y la
+tasa que se muestran provienen de la respuesta de pagos de la API.
+
+El backend debe configurar `PayPal:ReturnUrl` y `PayPal:CancelUrl` con URLs
+HTTPS públicas que lleguen a `/pago/resultado` (la URL de cancelación debe
+identificar explícitamente la cancelación, por ejemplo `?cancel=true`). El Vite
+local de esta guía sirve en HTTP y no satisface ese callback; se requiere un
+frontend HTTPS accesible desde PayPal Sandbox y configurar esas URLs en el
+backend. El frontend no sustituye ni simula el retorno cuando esta configuración
+falta. Para completar una transacción también hacen falta credenciales Sandbox,
+MongoDB transaccional e índices requeridos por el backend.
 
 ### Productos
 
