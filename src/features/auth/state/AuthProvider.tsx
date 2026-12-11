@@ -5,6 +5,9 @@ import { useDemoSession } from '../../../app/demoSession'
 import { useAppServices } from '../../../app/services'
 import { clearApiAccessToken, getApiAccessToken, setApiAccessToken } from '../../../api/access-token-store'
 import { authApi } from '../../../api/services/auth/auth-api'
+import { createUsersApi } from '../../../api/services/users'
+import { mapApiUser } from '../../../api/mappers/users'
+import { ApiHttpError, ApiNetworkError, ApiResponseError } from '../../../api/http-client'
 import { getAuthErrorMessage } from '../auth-errors'
 import { resolveAuthMode } from '../auth-mode'
 import { InvalidApiTokenError, parseApiAuthToken } from '../api-session'
@@ -12,6 +15,7 @@ import {
   AuthContext,
   type AuthActionStatus,
   type AuthContextValue,
+  type AuthProfileStatus,
   type AuthResult,
   type RegistrationInput,
 } from './auth-context'
@@ -22,6 +26,33 @@ export interface AuthProviderProps {
 
 function failure(message: string): AuthResult {
   return { message, ok: false }
+}
+
+function profileErrorMessage(reason: unknown): string {
+  if (reason instanceof ApiHttpError) {
+    if (reason.status === 403) return 'No tienes permiso para consultar este perfil.'
+    if (reason.status === 404) return 'No se encontró el perfil de esta cuenta.'
+    if (reason.status === 400) return reason.message || 'La API rechazó la consulta del perfil.'
+    return `No se pudo cargar el perfil (HTTP ${reason.status}).`
+  }
+  if (reason instanceof ApiNetworkError) return 'No se pudo conectar con la API para cargar el perfil.'
+  if (reason instanceof ApiResponseError) return reason.message
+  return 'No se pudo cargar el perfil. Inténtalo de nuevo.'
+}
+
+function profileValidationMessage(reason: ApiHttpError): string {
+  if (typeof reason.body === 'string' && reason.body.trim()) return reason.body
+  if (isRecord(reason.body)) {
+    for (const key of ['message', 'detail', 'title']) {
+      const value = reason.body[key]
+      if (typeof value === 'string' && value.trim()) return value
+    }
+  }
+  return 'Revisa el nombre, los apellidos y el teléfono.'
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
@@ -105,9 +136,8 @@ function DemoAuthProvider({ children }: AuthProviderProps) {
     (input: RegistrationInput) =>
       runAction(() =>
         users.createBuyer({
-          apellidos: [input.apellido1, input.apellido2]
-            .filter(Boolean)
-            .join(' '),
+          apellido1: input.apellido1,
+          apellido2: input.apellido2,
           correo: input.correo,
           nombre: input.nombre,
           telefono: input.telefono,
@@ -139,6 +169,9 @@ function DemoAuthProvider({ children }: AuthProviderProps) {
     () => ({
       actionStatus,
       authMode: 'demo',
+      profileError: null,
+      profileStatus: 'ready',
+      reloadProfile: () => {},
       register,
       resendVerificationCode: unsupportedEmailAction,
       signIn,
@@ -177,6 +210,50 @@ function ApiAuthProvider({ children }: AuthProviderProps) {
     }
   })
   const [actionStatus, setActionStatus] = useState<AuthActionStatus>('idle')
+  const [profileUser, setProfileUser] = useState<ReturnType<typeof mapApiUser> | null>(null)
+  const [profileStatus, setProfileStatus] = useState<AuthProfileStatus>(() => apiSession ? 'loading' : 'ready')
+  const [profileError, setProfileError] = useState<string | null>(null)
+  const [profileReloadKey, setProfileReloadKey] = useState(0)
+
+  const reloadProfile = useCallback(() => {
+    setProfileStatus('loading')
+    setProfileError(null)
+    setProfileReloadKey((current) => current + 1)
+  }, [])
+
+  useEffect(() => {
+    if (!apiSession) return
+
+    const controller = new AbortController()
+    void createUsersApi().getUserById(apiSession.user.id, { signal: controller.signal })
+      .then((response) => {
+        if (controller.signal.aborted) return
+        if (!response) throw new ApiResponseError('La API no devolvió el perfil del usuario.')
+        const mapped = mapApiUser(response)
+        setProfileUser({
+          ...mapped,
+          id: apiSession.user.id,
+          correo: apiSession.user.correo,
+          rol: apiSession.user.rol,
+          activo: apiSession.user.activo,
+        })
+        setProfileStatus('ready')
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return
+        if (reason instanceof ApiHttpError && reason.status === 401) {
+          clearApiAccessToken()
+          setProfileUser(null)
+          setProfileStatus('ready')
+          setProfileError(null)
+          setApiSession(null)
+          return
+        }
+        setProfileError(profileErrorMessage(reason))
+        setProfileStatus('error')
+      })
+    return () => controller.abort()
+  }, [apiSession, profileReloadKey])
 
   useEffect(() => {
     if (!apiSession) return
@@ -192,6 +269,9 @@ function ApiAuthProvider({ children }: AuthProviderProps) {
         return
       }
       clearApiAccessToken()
+      setProfileUser(null)
+      setProfileStatus('ready')
+      setProfileError(null)
       setApiSession(null)
     }
 
@@ -237,6 +317,9 @@ function ApiAuthProvider({ children }: AuthProviderProps) {
         })
         const session = parseApiAuthToken(token)
         setApiAccessToken(token, session.expiresAt)
+        setProfileUser(null)
+        setProfileStatus('loading')
+        setProfileError(null)
         setApiSession(session)
         return { message: 'Sesión iniciada.', ok: true, user: session.user }
       }),
@@ -281,15 +364,60 @@ function ApiAuthProvider({ children }: AuthProviderProps) {
   )
 
   const updateProfile = useCallback(
-    async () =>
-      failure(
-        'La API todavía no ofrece un endpoint para consultar o actualizar el perfil.',
-      ),
-    [],
+    async (input: BuyerProfileInput): Promise<AuthResult> => {
+      if (!apiSession) return failure('No hay una sesión autenticada.')
+      setActionStatus('loading')
+      try {
+        const response = await createUsersApi().updateProfile({
+          nombre: input.nombre.trim(),
+          apellido1: input.apellido1.trim(),
+          apellido2: input.apellido2.trim(),
+          telefono: input.telefono.trim(),
+        })
+        if (!response) throw new ApiResponseError('La API no devolvió el perfil actualizado.')
+        const mapped = mapApiUser(response)
+        const nextProfile = {
+          ...mapped,
+          id: apiSession.user.id,
+          correo: apiSession.user.correo,
+          rol: apiSession.user.rol,
+          activo: apiSession.user.activo,
+        }
+        setProfileUser(nextProfile)
+        setProfileError(null)
+        setProfileStatus('ready')
+        return { ok: true, message: 'El perfil se actualizó correctamente.', user: nextProfile }
+      } catch (reason) {
+        if (reason instanceof ApiHttpError && reason.status === 401) {
+          clearApiAccessToken()
+          setProfileUser(null)
+          setProfileStatus('ready')
+          setProfileError(null)
+          setApiSession(null)
+          return failure('La sesión expiró. Inicia sesión nuevamente.')
+        }
+        if (reason instanceof ApiHttpError && reason.status === 403) {
+          return failure('No tienes permiso para actualizar este perfil.')
+        }
+        if (reason instanceof ApiHttpError && reason.status === 400) {
+          return failure(profileValidationMessage(reason))
+        }
+        if (reason instanceof ApiNetworkError) {
+          return failure('No se pudo conectar con la API. Comprueba que el backend esté disponible.')
+        }
+        return failure(profileErrorMessage(reason))
+      } finally {
+        setActionStatus('idle')
+      }
+    },
+    [apiSession],
   )
 
   const signOut = useCallback(async () => {
     clearApiAccessToken()
+    setProfileUser(null)
+    setProfileStatus('ready')
+    setProfileError(null)
     setApiSession(null)
   }, [])
 
@@ -297,18 +425,25 @@ function ApiAuthProvider({ children }: AuthProviderProps) {
     () => ({
       actionStatus,
       authMode: 'api',
+      profileError,
+      profileStatus,
+      reloadProfile,
       register,
       resendVerificationCode,
       signIn,
       signOut,
       status: 'ready',
       updateProfile,
-      user: apiSession?.user ?? null,
+      user: profileUser ?? apiSession?.user ?? null,
       verifyEmail,
     }),
     [
       actionStatus,
       apiSession,
+      profileError,
+      profileStatus,
+      profileUser,
+      reloadProfile,
       register,
       resendVerificationCode,
       signIn,

@@ -30,12 +30,6 @@ export function mapApiCategory(category: ApiCategory): Categoria {
 }
 
 export function mapApiProduct(product: ApiProduct): Producto {
-  if (!product.categoria?.id) {
-    throw new ApiResponseError(
-      `El producto ${product.id} no contiene una categoría válida.`,
-    )
-  }
-
   const precioAplicable = product.precioAplicable ?? (
     'precioRegular' in product && typeof product.precioRegular === 'number'
       ? product.precioRegular
@@ -58,7 +52,7 @@ export function mapApiProduct(product: ApiProduct): Producto {
     id: product.id,
     nombre: product.nombre,
     descripcion: product.descripcion,
-    categoriaId: product.categoria.id,
+    categoriaId: product.categoria?.id ?? '',
     precioAplicable,
     precioRegular: null,
     precioPyme: null,

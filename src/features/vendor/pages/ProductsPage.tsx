@@ -10,12 +10,12 @@ import {
   Button,
   ConfirmDialog,
   DataTable,
+  DropdownSelect,
   EmptyState,
   KpiCard,
   Modal,
   Notification,
   TablePagination,
-  Select,
   Skeleton,
   TextField,
   type DataTableColumn,
@@ -97,7 +97,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
   const [editingProduct, setEditingProduct] = useState<Producto | null>(null)
   const [creatingProduct, setCreatingProduct] = useState(initialCreateOpen)
   const [createCategories, setCreateCategories] = useState<readonly Categoria[] | null>(null)
-  const [createCategoriesLoading, setCreateCategoriesLoading] = useState(false)
+  const [createCategoriesLoading, setCreateCategoriesLoading] = useState(initialCreateOpen)
   const [createCategoriesError, setCreateCategoriesError] = useState<string | null>(null)
   const [categoryReloadKey, setCategoryReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -113,9 +113,6 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
   useEffect(() => {
     if (!creatingProduct) return
     const controller = new AbortController()
-    setCreateCategories(null)
-    setCreateCategoriesError(null)
-    setCreateCategoriesLoading(true)
     void catalogReader.listCategories({ signal: controller.signal })
       .then((nextCategories) => {
         if (!controller.signal.aborted) setCreateCategories(nextCategories)
@@ -311,7 +308,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
           </h1>
           <p>Catálogo compartido de NexoTech con precios regulares, PYME y existencias.</p>
         </div>
-        {!supervision && <Button onClick={() => { setActionError(null); setActionSuccess(null); setCreateCategories(null); setCreatingProduct(true) }}>Nuevo producto</Button>}
+        {!supervision && <Button onClick={() => { setActionError(null); setActionSuccess(null); setCreateCategories(null); setCreateCategoriesError(null); setCreateCategoriesLoading(true); setCreatingProduct(true) }}>Nuevo producto</Button>}
       </header>
 
         {!apiMode && (
@@ -333,16 +330,13 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
 
       <div className="vendor-filters">
         <TextField label="Buscar productos" onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Nombre o descripción" type="search" value={query} />
-        <Select label="Categoría" onChange={(event) => { setCategoryId(event.target.value); setPage(1) }} value={categoryId}>
-          <option value="">Todas</option>
-          {categories.map((category) => <option key={category.id} value={category.id}>{category.nombre}</option>)}
-        </Select>
-        <Select label="Inventario" onChange={(event) => { setStock(event.target.value as StockFilter); setPage(1) }} value={stock}>
-          <option value="todos">Todos</option>
-          <option value="disponible">Disponible</option>
-          <option value="bajo">Bajo stock</option>
-          <option value="agotado">Agotado</option>
-        </Select>
+        <DropdownSelect label="Categoría" onChange={(value) => { setCategoryId(value); setPage(1) }} options={[{ label: 'Todas', value: '' }, ...categories.map((category) => ({ label: category.nombre, value: category.id }))]} value={categoryId} />
+        <DropdownSelect<StockFilter> label="Inventario" onChange={(value) => { setStock(value); setPage(1) }} options={[
+          { label: 'Todos', value: 'todos' },
+          { label: 'Disponible', value: 'disponible' },
+          { label: 'Bajo stock', value: 'bajo' },
+          { label: 'Agotado', value: 'agotado' },
+        ]} value={stock} />
       </div>
 
       {loading ? (
@@ -442,7 +436,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
             variant="warning"
             wide
           />}
-          {createCategoriesError && <Button onClick={() => setCategoryReloadKey((current) => current + 1)} type="button" variant="secondary">Reintentar carga de categorías</Button>}
+          {createCategoriesError && <Button onClick={() => { setCreateCategoriesError(null); setCreateCategoriesLoading(true); setCategoryReloadKey((current) => current + 1) }} type="button" variant="secondary">Reintentar carga de categorías</Button>}
           <ProductForm
             apiMode={apiMode}
             categories={createCategories ?? categories}

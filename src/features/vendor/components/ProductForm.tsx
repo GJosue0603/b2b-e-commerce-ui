@@ -155,7 +155,9 @@ export function ProductForm({ apiMode = false, categories, categoriesLoading = f
     const sectionErrors: ProductFormErrors = step === 0
       ? Object.fromEntries(Object.entries(allErrors).filter(([key]) => ['nombre', 'categoriaId', 'descripcion'].includes(key)))
       : step === 1
-        ? Object.fromEntries(Object.entries(allErrors).filter(([key]) => ['precioRegular', 'precioPyme', 'existencias'].includes(key)))
+        ? productFieldsDisabled
+          ? {}
+          : Object.fromEntries(Object.entries(allErrors).filter(([key]) => ['precioRegular', 'precioPyme', 'existencias'].includes(key)))
         : {}
     setErrors(sectionErrors)
     if (Object.keys(sectionErrors).length > 0) return
@@ -169,8 +171,8 @@ export function ProductForm({ apiMode = false, categories, categoriesLoading = f
   </section>
 
   const pricesSection = <section className="vendor-panel"><h2>Estructura de precios</h2><div className="vendor-form-grid">
-    <TextField error={errors.precioRegular} label="Precio regular (₡)" min="0.01" onChange={(event) => setPrecioRegular(event.target.value)} required step="0.01" type="number" value={precioRegular} />
-    <TextField error={errors.precioPyme} label="Precio PYME (₡)" min="0.01" onChange={(event) => setPrecioPyme(event.target.value)} required step="0.01" type="number" value={precioPyme} />
+    <TextField disabled={productFieldsDisabled} error={errors.precioRegular} label="Precio regular (₡)" min="0.01" onChange={(event) => setPrecioRegular(event.target.value)} required step="0.01" type="number" value={precioRegular} />
+    <TextField disabled={productFieldsDisabled} error={errors.precioPyme} label="Precio PYME (₡)" min="0.01" onChange={(event) => setPrecioPyme(event.target.value)} required step="0.01" type="number" value={precioPyme} />
     {(!apiMode || !initialProduct) && <TextField error={errors.existencias} label="Existencias" min="0" onChange={(event) => setExistencias(event.target.value)} required step="1" type="number" value={existencias} />}
   </div></section>
 

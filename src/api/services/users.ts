@@ -1,5 +1,6 @@
 import type { ApiPage, ApiPageQuery } from '../contracts/common'
 import type { ApiUser } from '../contracts/users'
+import type { ApiProfileUpdate } from '../contracts/users'
 import { apiClient, type ApiClient, type ApiRequestOptions } from '../http-client'
 import { toPageQueryString } from './query'
 
@@ -13,6 +14,13 @@ export function createUsersApi(client: ApiClient = apiClient) {
         `usuarios/${encodeURIComponent(userId)}`,
         options,
       )
+    },
+
+    updateProfile(
+      input: ApiProfileUpdate,
+      options?: ApiRequestOptions,
+    ): Promise<ApiUser | undefined> {
+      return client.put<ApiUser, ApiProfileUpdate>('usuarios/perfil', input, options)
     },
 
     listUsers(

@@ -10,6 +10,7 @@ export {
 } from './Button'
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog'
 export { DataTable, type DataTableColumn, type DataTableProps } from './DataTable'
+export { DropdownSelect, type DropdownOption, type DropdownSelectProps } from './DropdownSelect'
 export { EmptyState, type EmptyStateProps } from './EmptyState'
 export { FileUpload, type FileUploadProps } from './FileUpload'
 export { KpiCard, type KpiCardProps, type KpiCardTone } from './KpiCard'

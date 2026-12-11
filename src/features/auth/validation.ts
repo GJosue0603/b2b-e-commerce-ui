@@ -3,9 +3,7 @@ import type { BuyerProfileInput } from '../../services'
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^\+?[\d\s-]{8,20}$/
 
-export interface RegistrationValues extends Omit<BuyerProfileInput, 'apellidos'> {
-  readonly apellido1: string
-  readonly apellido2: string
+export interface RegistrationValues extends BuyerProfileInput {
   readonly confirmPassword: string
   readonly password: string
 }
@@ -32,7 +30,7 @@ export function validateBuyerProfile(
   values: BuyerProfileInput,
 ): Partial<Record<keyof BuyerProfileInput, string>> {
   return {
-    apellidos: values.apellidos.trim() ? undefined : 'Los apellidos son obligatorios.',
+    apellido1: values.apellido1.trim() ? undefined : 'El primer apellido es obligatorio.',
     correo: validateEmail(values.correo),
     nombre: values.nombre.trim() ? undefined : 'El nombre es obligatorio.',
     telefono: PHONE_PATTERN.test(values.telefono.trim())

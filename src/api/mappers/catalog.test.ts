@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import type { ApiCategory, ApiProduct } from '../contracts/catalog'
-import { ApiResponseError } from '../http-client'
 import { mapApiCategory, mapApiProduct } from './catalog'
 
 const category: ApiCategory = {
@@ -72,9 +71,7 @@ describe('mapeadores del catálogo API', () => {
     expect(result.imagenUrl).toBe('/favicon.svg')
   })
 
-  it('rechaza productos sin categoría válida en vez de fabricar una categoría', () => {
-    expect(() =>
-      mapApiProduct({ ...product, categoria: null }),
-    ).toThrow(ApiResponseError)
+  it('representa categoriaId vacío cuando el backend devuelve categoria nula', () => {
+    expect(mapApiProduct({ ...product, categoria: null }).categoriaId).toBe('')
   })
 })

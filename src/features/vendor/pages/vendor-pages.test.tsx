@@ -134,8 +134,6 @@ describe('gestión de catálogo del Vendedor', () => {
       descripcion: 'Producto devuelto por la API',
       categoria: category,
       precioAplicable: 10000,
-      precioRegular: 10000,
-      precioPyme: 9000,
       existencias: 3,
       disponible: true,
       imagenes: [{ id: '507f1f77bcf86cd799439014', url: '/images/api/producto.jpg' }],
@@ -164,6 +162,7 @@ describe('gestión de catálogo del Vendedor', () => {
     expect(screen.getByRole('button', { name: 'Nuevo producto' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Editar' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Desactivar' })).toBeVisible()
+    expect(screen.getAllByText('—')).toHaveLength(2)
     expect(
       fetcher.mock.calls.some(
         ([input]) =>
@@ -177,6 +176,10 @@ describe('gestión de catálogo del Vendedor', () => {
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(screen.getByRole('img', { name: 'Imagen actual' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Retirar' })).toBeVisible()
+    const saveButton = screen.getByRole('button', { name: 'Guardar cambios' })
+    expect(saveButton).toBeDisabled()
+    await user.click(saveButton)
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
 
     await router.navigate('/vendedor/productos')
     await user.click(screen.getByRole('button', { name: 'Nuevo producto' }))

@@ -28,6 +28,28 @@ function createToken(role = 'COMPRADOR', exp = Math.floor(Date.now() / 1000) + 6
   )}.signature`
 }
 
+function apiProfile(overrides: Record<string, unknown> = {}) {
+  return {
+    activo: true,
+    apellido1: 'Vargas',
+    apellido2: 'Mora',
+    correo: 'buyer@example.test',
+    fechaCreacion: '2026-01-01T00:00:00Z',
+    fechaModificacion: '2026-02-01T00:00:00Z',
+    id: 'user-api-1',
+    nombre: 'Lucía',
+    rol: 'COMPRADOR',
+    telefono: '+50688887777',
+    ...overrides,
+  }
+}
+
+function restoreApiSession(role = 'COMPRADOR') {
+  const token = createToken(role)
+  sessionStorage.setItem(API_SESSION_STORAGE_KEY, JSON.stringify({ token, expiresAt: Date.now() + 60_000 }))
+  return token
+}
+
 function mockFetch(...responses: Response[]) {
   const requests: { readonly input: RequestInfo | URL; readonly init?: RequestInit }[] =
     []
@@ -109,6 +131,91 @@ describe('flujo de autenticación en modo API', () => {
     render(<AuthProvider><SessionProbe /></AuthProvider>)
     expect(screen.getByText('Sesión cerrada')).toBeVisible()
     expect(getApiAccessToken()).toBeNull()
+  })
+
+  it('hidrata y actualiza el perfil propio conservando ambos apellidos y sin enviar identidad', async () => {
+    vi.stubEnv('VITE_AUTH_MODE', 'api')
+    vi.stubEnv('VITE_CATALOG_DATA_MODE', 'demo')
+    vi.stubEnv('VITE_CART_DATA_MODE', 'demo')
+    const token = restoreApiSession()
+    const requests = mockFetch(jsonResponse(apiProfile()), jsonResponse(apiProfile({ nombre: 'Lucía Editada', apellido2: 'Solís', telefono: '+50622223333' })))
+    const user = userEvent.setup()
+    renderTestApp('/mi-cuenta')
+
+    expect(await screen.findByLabelText('Primer apellido*')).toHaveValue('Vargas')
+    expect(screen.getByLabelText('Segundo apellido')).toHaveValue('Mora')
+    expect(screen.getByLabelText(/Correo electrónico/)).toHaveAttribute('readonly')
+    await user.clear(screen.getByLabelText(/^Nombre/))
+    await user.type(screen.getByLabelText(/^Nombre/), 'Lucía Editada')
+    await user.clear(screen.getByLabelText('Segundo apellido'))
+    await user.type(screen.getByLabelText('Segundo apellido'), 'Solís')
+    await user.clear(screen.getByLabelText(/Teléfono/))
+    await user.type(screen.getByLabelText(/Teléfono/), '8888 7777')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(await screen.findByText('Los cambios del perfil se guardaron correctamente.')).toBeVisible()
+    expect(screen.getByLabelText('Segundo apellido')).toHaveValue('Solís')
+    expect(screen.getByLabelText(/Teléfono/)).toHaveValue('+50622223333')
+    expect(requests.map(({ input, init }) => [String(input), init?.method])).toEqual([
+      ['/v1/usuarios/user-api-1', 'GET'],
+      ['/v1/usuarios/perfil', 'PUT'],
+    ])
+    expect(new Headers(requests[0]?.init?.headers).get('Authorization')).toBe(`Bearer ${token}`)
+    expect(JSON.parse(String(requests[1]?.init?.body))).toEqual({
+      nombre: 'Lucía Editada',
+      apellido1: 'Vargas',
+      apellido2: 'Solís',
+      telefono: '8888 7777',
+    })
+  })
+
+  it('muestra el estado de carga y el error de permiso al hidratar el perfil', async () => {
+    vi.stubEnv('VITE_AUTH_MODE', 'api')
+    vi.stubEnv('VITE_CATALOG_DATA_MODE', 'demo')
+    vi.stubEnv('VITE_CART_DATA_MODE', 'demo')
+    restoreApiSession()
+    let finishRequest!: (response: Response) => void
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { finishRequest = resolve })))
+    renderTestApp('/mi-cuenta')
+    expect(screen.getByText('Cargando tus datos personales y de contacto.')).toBeVisible()
+    finishRequest(jsonResponse('No tienes permiso.', 403))
+    expect(await screen.findByText('No tienes permiso para consultar este perfil.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeVisible()
+  })
+
+  it('cierra la sesión si el GET o PUT del perfil responde 401', async () => {
+    vi.stubEnv('VITE_AUTH_MODE', 'api')
+    vi.stubEnv('VITE_CATALOG_DATA_MODE', 'demo')
+    vi.stubEnv('VITE_CART_DATA_MODE', 'demo')
+    restoreApiSession()
+    mockFetch(jsonResponse('Sesión vencida.', 401))
+    renderTestApp('/mi-cuenta')
+    await waitFor(() => expect(getApiAccessToken()).toBeNull())
+
+    const token = restoreApiSession()
+    mockFetch(jsonResponse(apiProfile()), jsonResponse('Sesión vencida.', 401))
+    const user = userEvent.setup()
+    renderTestApp('/mi-cuenta')
+    await screen.findByLabelText('Primer apellido*')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(getApiAccessToken()).toBeNull())
+    expect(token).not.toBeNull()
+  })
+
+  it.each([
+    [400, 'El teléfono no tiene un formato válido.'],
+    [403, 'No tienes permiso para actualizar este perfil.'],
+  ])('muestra el error HTTP %s al guardar el perfil', async (status, message) => {
+    vi.stubEnv('VITE_AUTH_MODE', 'api')
+    vi.stubEnv('VITE_CATALOG_DATA_MODE', 'demo')
+    vi.stubEnv('VITE_CART_DATA_MODE', 'demo')
+    restoreApiSession()
+    mockFetch(jsonResponse(apiProfile()), jsonResponse(message, status))
+    const user = userEvent.setup()
+    renderTestApp('/mi-cuenta')
+    await screen.findByLabelText('Primer apellido*')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText(message)).toBeVisible()
   })
 
   it('registra, reenvía código y verifica correo sin iniciar sesión automáticamente', async () => {
