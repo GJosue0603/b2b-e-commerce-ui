@@ -140,23 +140,66 @@ Las cuentas demo no funcionan cuando `VITE_AUTH_MODE=api`.
 
 ## Qué está conectado a la API
 
-| Módulo | Estado |
-| --- | --- |
-| Registro, verificación, reenvío de código y login | API real |
-| Productos (catálogo público y gestión) y categorías públicas | API real en modo `api` |
-| Carrito | API real en modo `api` |
-| Directorio administrativo de usuarios | API real; requiere `ADMINISTRADOR` |
-| Gestión administrativa de categorías | API real; requiere `ADMINISTRADOR` |
-| Checkout y pagos | API real en modo `api`; autorización externa en PayPal Sandbox |
-| Perfil, acreditación PYME y pedidos | Simulados o no disponibles en la API |
-| Reportes | Datos demo |
+Las vistas usan la API solo cuando su modo correspondiente está configurado en
+`api`. Esta tabla describe el estado del código y sus contratos; no significa que
+se haya validado una instancia desplegada.
+
+| Módulo | Estado de conexión | Rutas consumidas / limitaciones |
+| --- | --- | --- |
+| Autenticación | Conectado en modo `api` | Registro, login, verificación de correo y reenvío de código. |
+| Perfil y usuarios | Conectado en modo `api` | Perfil propio con `GET /v1/usuarios/{id}` y `PUT /v1/usuarios/perfil`; listado administrativo paginado. El listado no expone en la UI el filtro `activo` que admite la API. |
+| Categorías | Parcial en modo `api` | Lecturas públicas y CRUD administrativo. El DTO de lectura del backend solo devuelve `id`, `nombre` y `descripcion`, mientras el frontend también espera `activo`; esto afecta el listado y el selector de categorías. La API no tiene reactivación. |
+| Productos | Parcial en modo `api` | Listado, detalle, creación, actualización, desactivación, ajustes de inventario y gestión de imágenes. El selector depende de categorías. La respuesta gestionada no incluye `precioRegular` ni `precioPyme`, por lo que la edición general queda bloqueada para no inventar precios. No existe reactivación. |
+| Carrito | Conectado en modo `api` | Lectura, agregar, actualizar cantidad, quitar artículo y vaciar. Para habilitarlo, autenticación, catálogo y carrito deben estar en modo `api`. |
+| Solicitudes PYME | Parcial en modo `api` | Crear solicitud, historial, detalle, descargar constancia y resolver desde administración. Ante un 401, estas vistas todavía no invalidan la sesión de forma uniforme. No existe un endpoint separado para consultar el estado de una acreditación vigente. |
+| Checkout y pagos | Parcial en modo `api` | Crear pago idempotente y solicitar captura. El backend debe configurar URLs HTTPS de retorno y cancelación que lleguen a `/pago/resultado`; sin ese callback, PayPal no completa el retorno al frontend. |
+| Pedidos | Conectado en modo API de autenticación | Historial/detalle del comprador y listado/detalle/cambio de estado administrativo. El pedido se crea durante la captura del pago; no hay una acción separada para crear pedidos desde esta pantalla. |
+| Reportes y logs | Demo / sin endpoint HTTP | El panel de ventas consume datos locales. No existe una ruta de reportes o logs en los controladores actuales. |
+
+**Estados:** “Conectado” indica que hay un flujo de pantalla que invoca la ruta
+con el método y contrato revisados. “Parcial” indica que hay llamadas, pero una
+limitación de DTO, UI, sesión o configuración impide completar alguna parte del
+flujo. “Demo / sin endpoint HTTP” no representa conexión al backend.
+
+El backend serializa JSON en camelCase y los estados enumerados como strings. El
+frontend no debe asumir campos que no estén en el DTO: por ejemplo, los pedidos
+no incluyen `pagoId`, nombre/correo del comprador, subtotal ni descuento; los
+productos gestionados no incluyen los dos precios administrativos.
+
+### Usuarios y perfil
+
+El perfil API obtiene los datos del usuario autenticado por su ID y guarda con
+`PUT /v1/usuarios/perfil`. El body contiene nombre, apellidos y teléfono; el
+backend identifica al titular mediante el JWT. El directorio administrativo
+usa `GET /v1/usuarios` y requiere un administrador activo. No se debe enviar un
+ID de usuario para actualizar el perfil ni usar el decode local del JWT como
+validación de identidad.
+
+### Categorías y productos
+
+El catálogo público envía búsqueda, categoría y paginación al backend. Los
+filtros de precio/disponibilidad y el ordenamiento se aplican localmente a los
+productos de la página recibida, así que no representan necesariamente todo el
+catálogo. La API pública no ofrece esos filtros como parámetros.
+
+La gestión de productos usa `gestion=true`. El inventario se modifica con el
+endpoint de ajustes como delta; no se usa el `PUT` del producto para simular un
+ajuste. La carga de imágenes usa `multipart/form-data` con el campo repetido
+`imagenes`. El backend limita cada archivo a 5 MiB y el total a seis imágenes,
+acepta JPEG, PNG y WebP, y requiere que MongoDB y LocalStack/S3 estén activos y
+configurados. Las imágenes se leen desde las rutas públicas del producto.
+
+La respuesta de gestión actualmente no contiene `precioRegular` ni `precioPyme`.
+La UI bloquea guardar la edición general si faltan esos valores; `precioAplicable`
+no sustituye a ninguno de ellos. La desactivación es lógica y no existe ruta de
+reactivación.
 
 ### Checkout y pagos
 
 Con `VITE_AUTH_MODE`, `VITE_CATALOG_DATA_MODE` y `VITE_CART_DATA_MODE` en `api`,
 el checkout inicia `POST /v1/pagos` con el JWT y un `Idempotency-Key` UUID, sin
 enviar total ni artículos. El backend calcula el monto y el tipo de cambio. La
-aprobación ocurre en la página segura de PayPal Sandbox. Al regresar,
+aprobación ocurre en la página segura de PayPal. Al regresar,
 `POST /v1/pagos/{pagoId}/captura` confirma la captura; el frontend no llama
 endpoints de pedidos ni vacía el carrito por separado. Los montos CRC/USD y la
 tasa que se muestran provienen de la respuesta de pagos de la API.
@@ -166,25 +209,29 @@ HTTPS públicas que lleguen a `/pago/resultado` (la URL de cancelación debe
 identificar explícitamente la cancelación, por ejemplo `?cancel=true`). El Vite
 local de esta guía sirve en HTTP y no satisface ese callback; se requiere un
 frontend HTTPS accesible desde PayPal Sandbox y configurar esas URLs en el
-backend. El frontend no sustituye ni simula el retorno cuando esta configuración
-falta. Para completar una transacción también hacen falta credenciales Sandbox,
-MongoDB transaccional e índices requeridos por el backend.
+backend. En la configuración revisada, las claves existen pero sus destinos no
+apuntan a la ruta frontend de resultado. El frontend no inventa una aprobación ni
+simula el retorno cuando falta esa configuración. Para completar una transacción
+también hacen falta credenciales de PayPal Sandbox, MongoDB transaccional e
+índices requeridos por el backend. No se debe probar contra PayPal real como
+sustituto de estas validaciones.
 
-### Productos
+La pantalla de resultado usa el `pagoId` guardado y la respuesta del endpoint de
+captura; los parámetros de éxito recibidos en la URL no prueban que el pago se
+haya aprobado. El endpoint de captura crea el pedido y actualiza el carrito en el
+backend.
 
-Con `VITE_CATALOG_DATA_MODE=api`, el catálogo usa listado, búsqueda, filtro por
-categoría, paginación y detalle reales. Las pantallas autorizadas de vendedor y
-administrador consultan `GET /v1/productos?gestion=true`; crear, editar,
-desactivar, ajustar inventario y cargar o retirar imágenes usan los endpoints
-`POST`, `PUT` y `DELETE` existentes bajo `/v1/productos`. La desactivación es
-lógica y la API no ofrece reactivación. Si la lectura gestionada no incluye
-`precioRegular` y `precioPyme`, el frontend bloquea la edición de datos generales
-para no inventar ni sobrescribir precios; inventario e imágenes siguen disponibles.
+### Solicitudes PYME y pedidos
 
-Las imágenes se envían como `multipart/form-data` y se sirven mediante las rutas
-públicas del producto. MongoDB y LocalStack/S3 deben estar activos y configurados
-en el backend para cargar y consultar imágenes. El modo `demo` conserva el
-repositorio local y no realiza estas llamadas HTTP.
+Las solicitudes PYME usan las rutas de creación, listado, detalle, constancia y
+resolución disponibles en el backend. El comprador consulta únicamente sus
+solicitudes; la administración usa las rutas protegidas correspondientes. La
+API no ofrece una ruta separada para consultar una acreditación vigente.
+
+El historial del comprador usa las rutas propias de pedidos; la administración
+usa exclusivamente `/v1/pedidos/administracion`. Las transiciones disponibles
+son `Pagado → Enviado → Entregado`. La UI no crea pedidos ni vuelve a capturar un
+pago desde las pantallas de pedidos.
 
 El JWT se conserva en `sessionStorage`: al recargar la misma pestaña se restaura la sesión mientras el token siga vigente. Cerrar sesión elimina el token guardado. Cerrar la pestaña finaliza su almacenamiento de sesión.
 
@@ -199,6 +246,11 @@ El JWT se conserva en `sessionStorage`: al recargar la misma pestaña se restaur
 
 Para usar el carrito real, las tres variables de modo deben estar en `api`.
 Después de cambiar `.env`, reinicia Vite.
+
+Las variables indicadas seleccionan los modos; no habilitan por sí solas los
+servicios externos del backend. No copies valores secretos al README, a pruebas
+ni a reportes. Las claves de retorno de PayPal, JWT, MongoDB, LocalStack/S3 y
+SMTP se configuran únicamente en los archivos locales del backend.
 
 ## Comandos útiles
 
