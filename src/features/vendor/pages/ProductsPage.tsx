@@ -28,7 +28,7 @@ import { clearApiAccessToken } from '../../../api/access-token-store'
 import './vendor-pages.css'
 
 type StockFilter = 'todos' | 'disponible' | 'bajo' | 'agotado'
-const PAGE_SIZE = 25
+const PAGE_SIZE = 8
 
 export interface ProductsPageProps {
   readonly supervision?: boolean
@@ -38,6 +38,44 @@ function stockState(product: Producto): Exclude<StockFilter, 'todos'> {
   if ((product.existencias ?? 0) === 0) return 'agotado'
   if ((product.existencias ?? 0) <= 5) return 'bajo'
   return 'disponible'
+}
+
+function EditIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <path d="M4 20h4l11-11a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+      <path d="m13.5 6.5 4 4" />
+    </svg>
+  )
+}
+
+function ToggleIcon({ active }: { readonly active: boolean }) {
+  return active ? (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m6 18 12-12" />
+    </svg>
+  ) : (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <path d="m5 12 4 4L19 6" />
+    </svg>
+  )
+}
+
+function ProductImage({ product }: { readonly product: Producto }) {
+  const [unavailable, setUnavailable] = useState(false)
+
+  return unavailable || !product.imagenUrl ? (
+    <span aria-hidden="true" className="vendor-product-cell__fallback">
+      {product.nombre.slice(0, 1)}
+    </span>
+  ) : (
+    <img
+      alt=""
+      onError={() => setUnavailable(true)}
+      src={product.imagenUrl}
+    />
+  )
 }
 
 export function ProductsPage({ supervision = false }: ProductsPageProps) {
@@ -74,7 +112,7 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
       header: 'Producto',
       render: (product) => (
         <div className="vendor-product-cell">
-          <img alt="" src={product.imagenUrl} />
+          <ProductImage product={product} />
           <div><strong>{product.nombre}</strong><span>{categoryNames.get(product.categoriaId) ?? 'Sin categoría'}</span></div>
         </div>
       ),
@@ -85,13 +123,21 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
     {
       id: 'status',
       header: 'Estado',
+      align: 'center',
       render: (product) => (
-        <div className="vendor-statuses">
-          <Badge variant={product.activo ? 'success' : 'neutral'}>{product.activo ? 'Activo' : 'Inactivo'}</Badge>
-          <Badge variant={stockState(product) === 'agotado' ? 'danger' : stockState(product) === 'bajo' ? 'warning' : 'success'}>
-            {stockState(product) === 'agotado' ? 'Agotado' : stockState(product) === 'bajo' ? 'Bajo stock' : 'Disponible'}
-          </Badge>
-        </div>
+        <Badge variant={product.activo ? 'success' : 'neutral'}>
+          {product.activo ? 'Activo' : 'Inactivo'}
+        </Badge>
+      ),
+    },
+    {
+      id: 'inventory',
+      header: 'Inventario',
+      align: 'center',
+      render: (product) => (
+        <Badge variant={stockState(product) === 'agotado' ? 'danger' : stockState(product) === 'bajo' ? 'warning' : 'success'}>
+          {stockState(product) === 'agotado' ? 'Agotado' : stockState(product) === 'bajo' ? 'Bajo stock' : 'Disponible'}
+        </Badge>
       ),
     },
     ...(!supervision
@@ -101,8 +147,28 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
           align: 'right' as const,
           render: (product: Producto) => (
             <div className="vendor-row-actions">
-              <Button onClick={() => navigate(paths.sellerProductEdit(product.id))} size="sm" variant="secondary">Editar</Button>
-              {(!apiMode || product.activo) && <Button onClick={() => setPendingToggle(product)} size="sm" variant={product.activo ? 'danger' : 'ghost'}>{product.activo ? 'Desactivar' : 'Activar'}</Button>}
+              <Button
+                aria-label="Editar"
+                className="vendor-icon-action"
+                onClick={() => navigate(paths.sellerProductEdit(product.id))}
+                size="sm"
+                title="Editar producto"
+                variant="ghost"
+              >
+                <EditIcon />
+              </Button>
+              {(!apiMode || product.activo) && (
+                <Button
+                  aria-label={product.activo ? 'Desactivar' : 'Activar'}
+                  className="vendor-icon-action"
+                  onClick={() => setPendingToggle(product)}
+                  size="sm"
+                  title={product.activo ? 'Desactivar producto' : 'Activar producto'}
+                  variant={product.activo ? 'danger' : 'ghost'}
+                >
+                  <ToggleIcon active={product.activo} />
+                </Button>
+              )}
             </div>
           ),
         }]
@@ -175,7 +241,9 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
         <EmptyState description="Prueba otra búsqueda o combinación de filtros." title="No hay productos que coincidan" />
       ) : (
         <>
-          <DataTable caption="Productos administrados en NexoTech" columns={columns} getRowKey={(product) => product.id} rows={visibleProducts} scrollable />
+          <div className="vendor-products-table">
+            <DataTable caption="Productos administrados en NexoTech" columns={columns} getRowKey={(product) => product.id} rows={visibleProducts} scrollable />
+          </div>
           <TablePagination currentPage={currentPage} totalItems={filteredProducts.length} pageSize={PAGE_SIZE} itemLabel="productos" label="Paginación de productos" onPageChange={setPage} />
         </>
       )}

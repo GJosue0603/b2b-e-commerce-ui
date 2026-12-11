@@ -29,4 +29,25 @@ describe('paginación compartida de tablas', () => {
     expect(screen.getByText('Mostrando 26–30 de 30 categorías')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Ir a la página siguiente' })).toBeDisabled()
   })
+
+  it('mantiene visibles las páginas cercanas al cambiar la página activa', () => {
+    const props = {
+      totalItems: 200,
+      pageSize: 8,
+      itemLabel: 'productos',
+      label: 'Paginación de productos',
+      onPageChange: vi.fn(),
+    }
+    const { rerender } = render(<TablePagination {...props} currentPage={1} />)
+
+    expect(screen.getByRole('button', { name: 'Ir a la página 1' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Ir a la página 2' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Ir a la página 3' })).toBeVisible()
+
+    rerender(<TablePagination {...props} currentPage={2} />)
+
+    expect(screen.getByRole('button', { name: 'Ir a la página 1' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Ir a la página 2' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Ir a la página 3' })).toBeVisible()
+  })
 })

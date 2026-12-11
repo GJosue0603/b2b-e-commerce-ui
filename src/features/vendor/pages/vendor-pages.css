@@ -59,6 +59,19 @@
   object-fit: cover;
 }
 
+.vendor-product-cell__fallback {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: 0 0 3.5rem;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
+  color: var(--color-primary);
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
 .vendor-product-cell div {
   display: grid;
   min-width: 0;
@@ -72,7 +85,6 @@
   font-size: 0.75rem;
 }
 
-.vendor-statuses,
 .vendor-row-actions,
 .vendor-form-actions {
   display: flex;
@@ -84,6 +96,71 @@
 .vendor-row-actions,
 .vendor-form-actions {
   justify-content: flex-end;
+}
+
+.vendor-row-actions {
+  flex-wrap: nowrap;
+  min-width: 5.25rem;
+}
+
+.vendor-icon-action {
+  width: 2.35rem;
+  height: 2.35rem;
+  min-height: 2.35rem;
+  flex: 0 0 2.35rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.vendor-icon-action svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vendor-products-table .ui-data-table {
+  min-width: 62rem;
+}
+
+.vendor-products-table .table-scroll-region {
+  max-height: none;
+}
+
+.vendor-products-table .ui-data-table th,
+.vendor-products-table .ui-data-table td {
+  padding-block: 1rem;
+}
+
+.vendor-products-table .ui-data-table th {
+  white-space: nowrap;
+}
+
+.vendor-products-table .ui-data-table tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.vendor-products-table .ui-data-table tbody tr:hover {
+  background: color-mix(in srgb, var(--color-primary) 3%, var(--color-surface));
+}
+
+.vendor-products-table .ui-data-table th:first-child,
+.vendor-products-table .ui-data-table td:first-child {
+  width: 36%;
+}
+
+.vendor-products-table .ui-data-table th:nth-child(2),
+.vendor-products-table .ui-data-table td:nth-child(2) {
+  width: 9.5rem;
+  min-width: 9.5rem;
+}
+
+.vendor-products-table .ui-data-table th:nth-child(3),
+.vendor-products-table .ui-data-table td:nth-child(3) {
+  width: 8.5rem;
+  min-width: 8.5rem;
 }
 
 .vendor-product-form {
@@ -180,4 +257,5 @@
   .vendor-form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
 }
