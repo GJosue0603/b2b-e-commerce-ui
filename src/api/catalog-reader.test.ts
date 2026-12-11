@@ -21,13 +21,9 @@ const product: ApiProduct = {
   nombre: 'Audífonos',
   descripcion: 'Audífonos inalámbricos',
   categoria: category,
-  precioRegular: 34900,
-  precioPyme: 31500,
-  existencias: 12,
-  imagenUrl: '/images/audifonos.jpg',
-  activo: true,
-  creadoPor: category.creadoPor,
-  fechaCreacion: '2026-10-02T10:00:00Z',
+  precioAplicable: 34900,
+  disponible: true,
+  imagenes: [{ id: '65f000000000000000000003', url: '/v1/productos/65f000000000000000000002/imagenes/65f000000000000000000003' }],
 }
 
 function pagedResponse<TItem>(items: readonly TItem[]): Response {

@@ -3,8 +3,9 @@ import { Badge, type BadgeVariant } from '../../../shared/ui'
 export type StockState = 'available' | 'low' | 'out-of-stock'
 
 export interface StockBadgeProps {
+  readonly available?: boolean
   readonly lowStockThreshold?: number
-  readonly quantity: number
+  readonly quantity: number | null
 }
 
 interface StockPresentation {
@@ -27,9 +28,13 @@ function getStockPresentation(
 }
 
 export function StockBadge({
+  available,
   lowStockThreshold = 5,
   quantity,
 }: StockBadgeProps) {
+  if (quantity === null) {
+    return <Badge data-stock-state={available ? 'available' : 'out-of-stock'} variant={available ? 'success' : 'danger'}>{available ? 'Disponible' : 'Agotado'}</Badge>
+  }
   const presentation = getStockPresentation(quantity, lowStockThreshold)
 
   return (

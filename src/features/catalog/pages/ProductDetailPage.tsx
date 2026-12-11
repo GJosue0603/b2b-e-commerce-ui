@@ -58,6 +58,8 @@ export function ProductDetailPage({
   }
 
   const product = productState.data
+  const available = product.disponible ?? (product.existencias ?? 0) > 0
+  const maximumQuantity = product.existenciasExactas === false ? 99 : product.existencias
   const apiCatalogMode = resolveCatalogDataMode() === 'api'
   const category =
     categoryState.status === 'success' ? categoryState.data : undefined
@@ -93,16 +95,17 @@ export function ProductDetailPage({
 
       <div className="product-detail">
         <ProductGallery
-          images={[{ alt: product.nombre, src: product.imagenUrl }]}
+          images={(product.imagenes?.length ? product.imagenes : [{ id: null, url: product.imagenUrl }]).map((image) => ({ alt: product.nombre, src: image.url }))}
           productName={product.nombre}
         />
 
         <section className="product-detail__information">
           {category && <span className="product-detail__category">{category.nombre}</span>}
           <h1>{product.nombre}</h1>
-          <StockBadge quantity={product.existencias} />
+          <StockBadge available={available} quantity={product.existencias} />
           <PriceDisplay
             accreditation={accreditation}
+            applicablePrice={product.precioAplicable}
             pymePrice={product.precioPyme}
             regularPrice={product.precioRegular}
           />
@@ -110,9 +113,7 @@ export function ProductDetailPage({
             <div>
               <dt>Disponibilidad</dt>
               <dd>
-                {product.existencias > 0
-                  ? `${product.existencias} unidades`
-                  : 'Sin existencias'}
+                {product.existenciasExactas === false ? (available ? 'Disponible' : 'Sin existencias') : product.existencias > 0 ? `${product.existencias} unidades` : 'Sin existencias'}
               </dd>
             </div>
             <div>
@@ -122,13 +123,13 @@ export function ProductDetailPage({
           </dl>
           <div className="product-detail__purchase">
             <QuantitySelector
-              disabled={product.existencias < 1}
-              max={product.existencias}
+              disabled={!available}
+              max={maximumQuantity}
               onChange={setQuantity}
               value={quantity}
             />
             <Button
-              disabled={product.existencias < 1 || !onAddToCart}
+              disabled={!available || !onAddToCart}
               fullWidth
               loading={addingToCart}
               onClick={() => void handleAddToCart()}
@@ -162,7 +163,7 @@ export function ProductDetailPage({
         </header>
           <dl>
             <div><dt>Descripción</dt><dd>{product.descripcion}</dd></div>
-            <div><dt>Disponibilidad</dt><dd>{product.existencias} unidades en inventario</dd></div>
+            <div><dt>Disponibilidad</dt><dd>{product.existenciasExactas === false ? (available ? 'Disponible' : 'Sin existencias') : `${product.existencias} unidades en inventario`}</dd></div>
             <div><dt>Categoría</dt><dd>{category?.nombre ?? 'Sin categoría'}</dd></div>
           </dl>
       </section>

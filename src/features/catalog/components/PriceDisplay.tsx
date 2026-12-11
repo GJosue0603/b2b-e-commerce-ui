@@ -7,17 +7,23 @@ import { formatCRC } from '../../../shared/utils/pricing'
 
 export interface PriceDisplayProps {
   readonly accreditation?: AcreditacionPyme | null
-  readonly pymePrice: MontoColones
+  readonly applicablePrice?: MontoColones
+  readonly pymePrice: MontoColones | null
   readonly referenceDate?: Date
-  readonly regularPrice: MontoColones
+  readonly regularPrice: MontoColones | null
 }
 
 export function PriceDisplay({
   accreditation,
+  applicablePrice,
   pymePrice,
   referenceDate,
   regularPrice,
 }: PriceDisplayProps) {
+  if (applicablePrice !== undefined) {
+    return <div className="price-display"><span>Precio aplicable</span><strong>{formatCRC(applicablePrice)}</strong></div>
+  }
+  if (regularPrice === null || pymePrice === null) return null
   const showPymePrice = isAccreditationValid(accreditation, referenceDate)
 
   if (!showPymePrice) {

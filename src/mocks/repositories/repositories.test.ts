@@ -133,6 +133,8 @@ describe('repositorios mock', () => {
 
     await services.catalog.updateProduct(created.id, {
       ...created,
+      precioPyme: created.precioPyme!,
+      precioRegular: created.precioRegular!,
       activo: false,
       existencias: 2,
     })
@@ -166,7 +168,7 @@ describe('repositorios mock', () => {
     const productId = 'demo-producto-teclado-mecanico'
     const current = (await services.catalog.listManagedProducts()).find((product) => product.id === productId)
     expect(current).toBeDefined()
-    await services.catalog.updateProduct(productId, { ...current!, existencias: 3 })
+    await services.catalog.updateProduct(productId, { ...current!, precioPyme: current!.precioPyme!, precioRegular: current!.precioRegular!, existencias: 3 })
 
     const dataset = await services.reports.getSalesDataset()
     expect(dataset.demostrativo).toBe(true)

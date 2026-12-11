@@ -1,7 +1,7 @@
 import type { AcreditacionPyme, MontoColones, Producto } from '../types'
 
 export interface CartPricingItem {
-  readonly product: Pick<Producto, 'precioPyme' | 'precioRegular'>
+  readonly product: Pick<Producto, 'precioAplicable' | 'precioPyme' | 'precioRegular'>
   readonly quantity: number
 }
 
@@ -27,13 +27,16 @@ export function isAccreditationValid(
 }
 
 export function calculateUnitPrice(
-  product: Pick<Producto, 'precioPyme' | 'precioRegular'>,
+  product: Pick<Producto, 'precioAplicable' | 'precioPyme' | 'precioRegular'>,
   accreditation?: AcreditacionPyme | null,
   referenceDate?: Date,
 ): MontoColones {
-  return isAccreditationValid(accreditation, referenceDate)
+  if (product.precioAplicable !== undefined) return product.precioAplicable
+  const price = isAccreditationValid(accreditation, referenceDate)
     ? product.precioPyme
     : product.precioRegular
+  if (price === null) throw new RangeError('El producto no contiene un precio aplicable.')
+  return price
 }
 
 export function calculateCartTotals(
@@ -47,7 +50,7 @@ export function calculateCartTotals(
         throw new RangeError('La cantidad debe ser un entero mayor o igual a 1.')
       }
 
-      const regularLineTotal = product.precioRegular * quantity
+      const regularLineTotal = (product.precioRegular ?? calculateUnitPrice(product, accreditation, referenceDate)) * quantity
       const lineTotal =
         calculateUnitPrice(product, accreditation, referenceDate) * quantity
 

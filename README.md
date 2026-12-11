@@ -143,12 +143,28 @@ Las cuentas demo no funcionan cuando `VITE_AUTH_MODE=api`.
 | Módulo | Estado |
 | --- | --- |
 | Registro, verificación, reenvío de código y login | API real |
-| Productos y categorías públicas | API real en modo `api` |
+| Productos (catálogo público y gestión) y categorías públicas | API real en modo `api` |
 | Carrito | API real en modo `api` |
 | Directorio administrativo de usuarios | API real; requiere `ADMINISTRADOR` |
 | Gestión administrativa de categorías | API real; requiere `ADMINISTRADOR` |
 | Perfil, acreditación PYME, checkout, pagos y pedidos | Simulados o no disponibles en la API |
 | Reportes | Datos demo |
+
+### Productos
+
+Con `VITE_CATALOG_DATA_MODE=api`, el catálogo usa listado, búsqueda, filtro por
+categoría, paginación y detalle reales. Las pantallas autorizadas de vendedor y
+administrador consultan `GET /v1/productos?gestion=true`; crear, editar,
+desactivar, ajustar inventario y cargar o retirar imágenes usan los endpoints
+`POST`, `PUT` y `DELETE` existentes bajo `/v1/productos`. La desactivación es
+lógica y la API no ofrece reactivación. Si la lectura gestionada no incluye
+`precioRegular` y `precioPyme`, el frontend bloquea la edición de datos generales
+para no inventar ni sobrescribir precios; inventario e imágenes siguen disponibles.
+
+Las imágenes se envían como `multipart/form-data` y se sirven mediante las rutas
+públicas del producto. MongoDB y LocalStack/S3 deben estar activos y configurados
+en el backend para cargar y consultar imágenes. El modo `demo` conserva el
+repositorio local y no realiza estas llamadas HTTP.
 
 El JWT se conserva en `sessionStorage`: al recargar la misma pestaña se restaura la sesión mientras el token siga vigente. Cerrar sesión elimina el token guardado. Cerrar la pestaña finaliza su almacenamiento de sesión.
 

@@ -45,7 +45,7 @@ export function ProductCard({
   product,
 }: ProductCardProps) {
   const [imageUnavailable, setImageUnavailable] = useState(false)
-  const available = product.existencias > 0
+  const available = product.disponible ?? (product.existencias ?? 0) > 0
 
   return (
     <article className="product-card">
@@ -62,7 +62,7 @@ export function ProductCard({
             {product.nombre.slice(0, 1)}
           </span>
         )}
-        <StockBadge quantity={product.existencias} />
+        <StockBadge available={available} quantity={product.existencias} />
       </div>
       <div className="product-card__body">
         {categoryName && <span>{categoryName}</span>}
@@ -72,6 +72,7 @@ export function ProductCard({
         <p>{product.descripcion}</p>
         <PriceDisplay
           accreditation={accreditation}
+          applicablePrice={product.precioAplicable}
           pymePrice={product.precioPyme}
           referenceDate={pricingReferenceDate}
           regularPrice={product.precioRegular}

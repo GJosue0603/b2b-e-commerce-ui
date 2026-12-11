@@ -22,7 +22,7 @@ import {
 } from '../catalog-query'
 import { CatalogFilters } from '../components/CatalogFilters'
 import { CatalogActiveFilters, ProductCard } from '../components'
-import { useCatalogData } from '../hooks/useCatalogData'
+import { useCatalogData, type CatalogData } from '../hooks/useCatalogData'
 import './catalog-page.css'
 
 export interface CatalogPageProps {
@@ -36,8 +36,8 @@ export interface CatalogPageProps {
 export function CatalogPage({ accreditation, onAddToCart }: CatalogPageProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
-  const dataState = useCatalogData()
   const filters = parseCatalogQuery(searchParams)
+  const dataState = useCatalogData(filters)
 
   const updateFilters = (patch: CatalogQueryPatch) => {
     setSearchParams(patchCatalogQuery(searchParams, patch))
@@ -80,6 +80,7 @@ export function CatalogPage({ accreditation, onAddToCart }: CatalogPageProps) {
           onOpenMobileFilters={() => setMobileFiltersOpen(true)}
           onAddToCart={onAddToCart}
           products={dataState.data.products}
+          serverPage={dataState.data.page}
           searchParams={searchParams}
           setSearchParams={setSearchParams}
           updateFilters={updateFilters}
@@ -99,6 +100,7 @@ interface CatalogContentProps {
   readonly onOpenMobileFilters: () => void
   readonly onAddToCart?: CatalogPageProps['onAddToCart']
   readonly products: readonly Producto[]
+  readonly serverPage?: CatalogData['page']
   readonly searchParams: URLSearchParams
   readonly setSearchParams: ReturnType<typeof useSearchParams>[1]
   readonly updateFilters: (patch: CatalogQueryPatch) => void
@@ -114,11 +116,17 @@ function CatalogContent({
   onOpenMobileFilters,
   onAddToCart,
   products,
+  serverPage,
   searchParams,
   setSearchParams,
   updateFilters,
 }: CatalogContentProps) {
-  const result = filterCatalogProducts(products, filters, accreditation)
+  const localFilters = serverPage ? { ...filters, categoryId: '', page: 1, query: '' } : filters
+  const localResult = filterCatalogProducts(products, localFilters, accreditation)
+  const hasPageLocalFilters = filters.availability !== 'all' || filters.minimumPrice !== undefined || filters.maximumPrice !== undefined
+  const result = serverPage && !hasPageLocalFilters
+    ? { ...localResult, currentPage: serverPage.current, totalItems: serverPage.totalItems, totalPages: Math.max(1, serverPage.totalPages) }
+    : localResult
   const [pendingProductId, setPendingProductId] = useState<string>()
   const [cartAction, setCartAction] = useState<CartMutationResult>()
   const categoryNames = new Map(

@@ -69,7 +69,7 @@ describe('gestión de catálogo del Vendedor', () => {
     expect(screen.getByRole('button', { name: 'Nueva categoría' })).toBeVisible()
   })
 
-  it('usa la lista pública de productos en API y bloquea mutaciones sin endpoint', async () => {
+  it('usa la lista gestionada de productos en API y habilita las mutaciones existentes', async () => {
     vi.stubEnv('VITE_API_BASE_URL', '/v1')
     vi.stubEnv('VITE_CATALOG_DATA_MODE', 'api')
     vi.stubEnv('VITE_AUTH_MODE', 'demo')
@@ -92,13 +92,13 @@ describe('gestión de catálogo del Vendedor', () => {
       nombre: 'Producto académico API',
       descripcion: 'Producto devuelto por la API',
       categoria: category,
+      precioAplicable: 10000,
       precioRegular: 10000,
       precioPyme: 9000,
       existencias: 3,
-      imagenUrl: '/images/api/producto.jpg',
+      disponible: true,
+      imagenes: [{ id: '507f1f77bcf86cd799439014', url: '/images/api/producto.jpg' }],
       activo: true,
-      creadoPor: category.creadoPor,
-      fechaCreacion: '2026-01-01T00:00:00Z',
     }
     const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(
       async (input) => {
@@ -120,22 +120,18 @@ describe('gestión de catálogo del Vendedor', () => {
 
     expect(await screen.findByText('Producto académico API')).toBeVisible()
     expect(screen.queryByText('Teclado mecánico inalámbrico')).toBeNull()
-    expect(screen.getByText(/Catálogo API en modo de solo lectura/)).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Nuevo producto' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Desactivar' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Nuevo producto' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Editar' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Desactivar' })).toBeVisible()
     expect(
       fetcher.mock.calls.some(
         ([input]) =>
-          new URL(String(input), 'http://localhost').pathname ===
-          '/v1/productos',
+          new URL(String(input), 'http://localhost').searchParams.get('gestion') === 'true',
       ),
     ).toBe(true)
 
     await router.navigate('/vendedor/productos/nuevo')
-    expect(
-      await screen.findByText(/Edición de productos no disponible en la API/),
-    ).toBeVisible()
-    expect(screen.queryByLabelText('Nombre*')).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Nuevo producto' })).toBeVisible()
+    expect(screen.getByLabelText('Nombre*')).toBeVisible()
   })
 })

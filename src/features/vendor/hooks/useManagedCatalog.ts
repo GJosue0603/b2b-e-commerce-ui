@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAppServices } from '../../../app/services'
+import { createCatalogApi } from '../../../api/services/catalog'
+import { mapApiManagedProduct } from '../../../api/mappers/catalog'
+import { loadAllApiPages } from '../../../api/pagination'
 import type { Categoria, Producto } from '../../../domain'
 import {
   resolveCatalogDataMode,
@@ -27,7 +30,11 @@ export function useManagedCatalog() {
       const options = signal ? { signal } : undefined
       return apiMode
         ? Promise.all([
-            catalogReader.listProducts(options),
+            loadAllApiPages((numeroDePagina, cantidadPorPagina) =>
+              createCatalogApi().listManagedProducts(
+                { numeroDePagina, cantidadPorPagina }, options,
+              ),
+            ).then((items) => items.map(mapApiManagedProduct)),
             catalogReader.listCategories(options),
           ])
         : Promise.all([

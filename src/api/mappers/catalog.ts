@@ -1,5 +1,5 @@
 import type { Categoria, Colaborador, Producto } from '../../domain'
-import type { ApiCategory, ApiProduct } from '../contracts/catalog'
+import type { ApiCategory, ApiManagedProduct, ApiProduct } from '../contracts/catalog'
 import type { ApiCollaborator } from '../contracts/common'
 import { ApiResponseError } from '../http-client'
 
@@ -36,25 +36,49 @@ export function mapApiProduct(product: ApiProduct): Producto {
     )
   }
 
+  const precioAplicable = product.precioAplicable ?? (
+    'precioRegular' in product && typeof product.precioRegular === 'number'
+      ? product.precioRegular
+      : undefined
+  )
+  if (precioAplicable === undefined) {
+    throw new ApiResponseError(`El producto ${product.id} no contiene precioAplicable.`)
+  }
+  const disponible = product.disponible ?? (
+    'existencias' in product && typeof product.existencias === 'number'
+      ? product.existencias > 0
+      : false
+  )
+  const existencias = 'existencias' in product && typeof product.existencias === 'number'
+    ? product.existencias
+    : 0
+  const existenciasExactas = 'existencias' in product && typeof product.existencias === 'number'
+
   return {
     id: product.id,
     nombre: product.nombre,
     descripcion: product.descripcion,
     categoriaId: product.categoria.id,
-    precioRegular: product.precioRegular,
-    precioPyme: product.precioPyme,
-    existencias: product.existencias,
-    imagenUrl: product.imagenUrl,
+    precioAplicable,
+    precioRegular: null,
+    precioPyme: null,
+    existencias,
+    existenciasExactas,
+    disponible,
+    imagenUrl: product.imagenes?.[0]?.url ?? '/favicon.svg',
+    imagenes: product.imagenes ?? [],
+    activo: true,
+    fechaCreacion: null,
+  }
+}
+
+export function mapApiManagedProduct(product: ApiManagedProduct): Producto {
+  return {
+    ...mapApiProduct(product),
     activo: product.activo,
-    ...(product.creadoPor
-      ? { creadoPor: mapCollaborator(product.creadoPor) }
-      : {}),
-    fechaCreacion: product.fechaCreacion,
-    ...(product.modificadoPor
-      ? { modificadoPor: mapCollaborator(product.modificadoPor) }
-      : {}),
-    ...(product.fechaModificacion
-      ? { fechaModificacion: product.fechaModificacion }
-      : {}),
+    existencias: product.existencias,
+    existenciasExactas: true,
+    precioRegular: product.precioRegular ?? null,
+    precioPyme: product.precioPyme ?? null,
   }
 }

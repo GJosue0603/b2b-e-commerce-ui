@@ -21,17 +21,9 @@ const product: ApiProduct = {
   nombre: 'Audífonos',
   descripcion: 'Audífonos inalámbricos',
   categoria: category,
-  precioRegular: 34900,
-  precioPyme: 31500,
-  existencias: 12,
-  imagenUrl: '/images/audifonos.jpg',
-  activo: true,
-  creadoPor: {
-    id: '65f000000000000000000010',
-    nombre: 'Administrador',
-    rol: 'ADMINISTRADOR',
-  },
-  fechaCreacion: '2026-10-02T10:00:00Z',
+  precioAplicable: 34900,
+  disponible: true,
+  imagenes: [{ id: '65f000000000000000000003', url: '/v1/productos/65f000000000000000000002/imagenes/65f000000000000000000003' }],
 }
 
 describe('mapeadores del catálogo API', () => {
@@ -55,16 +47,16 @@ describe('mapeadores del catálogo API', () => {
       nombre: product.nombre,
       descripcion: product.descripcion,
       categoriaId: category.id,
-      precioRegular: 34900,
-      precioPyme: 31500,
-      existencias: 12,
-      imagenUrl: product.imagenUrl,
+      precioAplicable: 34900,
+      precioRegular: null,
+      precioPyme: null,
+      existencias: 0,
+      existenciasExactas: false,
+      disponible: true,
+      imagenUrl: product.imagenes[0]!.url,
+      imagenes: product.imagenes,
       activo: true,
-      creadoPor: {
-        id: product.creadoPor!.id,
-        nombre: product.creadoPor!.nombre,
-      },
-      fechaCreacion: product.fechaCreacion,
+      fechaCreacion: null,
     })
   })
 
@@ -75,11 +67,9 @@ describe('mapeadores del catálogo API', () => {
     expect(result).not.toHaveProperty('modificadoPor')
   })
 
-  it('permite productos importados sin colaboradores de auditoría', () => {
-    const result = mapApiProduct({ ...product, creadoPor: null, modificadoPor: null })
-    expect(result.categoriaId).toBe(category.id)
-    expect(result).not.toHaveProperty('creadoPor')
-    expect(result).not.toHaveProperty('modificadoPor')
+  it('usa un placeholder seguro cuando el producto no contiene imágenes', () => {
+    const result = mapApiProduct({ ...product, imagenes: [] })
+    expect(result.imagenUrl).toBe('/favicon.svg')
   })
 
   it('rechaza productos sin categoría válida en vez de fabricar una categoría', () => {

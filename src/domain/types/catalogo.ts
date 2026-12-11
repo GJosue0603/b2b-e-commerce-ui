@@ -21,13 +21,17 @@ export interface Producto {
   readonly nombre: string
   readonly descripcion: string
   readonly categoriaId: EntityId
-  readonly precioRegular: MontoColones
-  readonly precioPyme: MontoColones
+  readonly precioRegular: MontoColones | null
+  readonly precioPyme: MontoColones | null
+  readonly precioAplicable?: MontoColones
   readonly existencias: number
+  readonly existenciasExactas?: boolean
+  readonly disponible?: boolean
   readonly imagenUrl: string
+  readonly imagenes?: readonly { readonly id: string | null; readonly url: string }[]
   readonly activo: boolean
   readonly creadoPor?: Colaborador
-  readonly fechaCreacion: IsoDateTime
+  readonly fechaCreacion: IsoDateTime | null
   readonly modificadoPor?: Colaborador
   readonly fechaModificacion?: IsoDateTime
 }

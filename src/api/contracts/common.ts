@@ -16,4 +16,7 @@ export interface ApiPageQuery {
   readonly activo?: boolean
   readonly numeroDePagina?: number
   readonly cantidadPorPagina?: number
+  readonly busqueda?: string
+  readonly categoriaId?: string
+  readonly gestion?: boolean
 }

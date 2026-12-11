@@ -22,6 +22,9 @@ import {
 import { useManagedCatalog } from '../hooks/useManagedCatalog'
 import { setProductActive } from '../usecases/updateProduct'
 import { resolveCatalogDataMode } from '../../catalog/hooks/useCatalogReader'
+import { createCatalogApi } from '../../../api/services/catalog'
+import { ApiHttpError } from '../../../api/http-client'
+import { clearApiAccessToken } from '../../../api/access-token-store'
 import './vendor-pages.css'
 
 type StockFilter = 'todos' | 'disponible' | 'bajo' | 'agotado'
@@ -32,8 +35,8 @@ export interface ProductsPageProps {
 }
 
 function stockState(product: Producto): Exclude<StockFilter, 'todos'> {
-  if (product.existencias === 0) return 'agotado'
-  if (product.existencias <= 5) return 'bajo'
+  if ((product.existencias ?? 0) === 0) return 'agotado'
+  if ((product.existencias ?? 0) <= 5) return 'bajo'
   return 'disponible'
 }
 
@@ -76,8 +79,8 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
         </div>
       ),
     },
-    { id: 'regular', header: 'Precio regular', align: 'right', render: (product) => formatCRC(product.precioRegular) },
-    { id: 'pyme', header: 'Precio PYME', align: 'right', render: (product) => formatCRC(product.precioPyme) },
+    { id: 'regular', header: 'Precio regular', align: 'right', render: (product) => product.precioRegular === null ? '—' : formatCRC(product.precioRegular) },
+    { id: 'pyme', header: 'Precio PYME', align: 'right', render: (product) => product.precioPyme === null ? '—' : formatCRC(product.precioPyme) },
     { id: 'stock', header: 'Existencias', align: 'center', render: (product) => product.existencias },
     {
       id: 'status',
@@ -91,7 +94,7 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
         </div>
       ),
     },
-    ...(!supervision && !apiMode
+    ...(!supervision
       ? [{
           id: 'actions',
           header: 'Acciones',
@@ -99,7 +102,7 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
           render: (product: Producto) => (
             <div className="vendor-row-actions">
               <Button onClick={() => navigate(paths.sellerProductEdit(product.id))} size="sm" variant="secondary">Editar</Button>
-              <Button onClick={() => setPendingToggle(product)} size="sm" variant={product.activo ? 'danger' : 'ghost'}>{product.activo ? 'Desactivar' : 'Activar'}</Button>
+              {(!apiMode || product.activo) && <Button onClick={() => setPendingToggle(product)} size="sm" variant={product.activo ? 'danger' : 'ghost'}>{product.activo ? 'Desactivar' : 'Activar'}</Button>}
             </div>
           ),
         }]
@@ -111,11 +114,14 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
     setSaving(true)
     setActionError(null)
     try {
-      await setProductActive(catalog, pendingToggle.id, !pendingToggle.activo)
+      if (apiMode) await createCatalogApi().deactivateProduct(pendingToggle.id)
+      else await setProductActive(catalog, pendingToggle.id, !pendingToggle.activo)
       setPendingToggle(null)
       await reload()
-    } catch {
-      setActionError('No se pudo actualizar el estado del producto.')
+    } catch (reason) {
+      const status = reason instanceof ApiHttpError ? reason.status : 0
+      if (status === 401) clearApiAccessToken()
+      setActionError(status === 401 ? 'La sesión expiró. Inicia sesión nuevamente.' : status === 403 ? 'No tienes permisos para desactivar productos.' : status === 404 ? 'El producto ya no existe.' : status === 409 ? 'El producto no puede desactivarse por un conflicto de catálogo.' : 'No se pudo actualizar el estado del producto.')
     } finally {
       setSaving(false)
     }
@@ -130,22 +136,16 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
           </h1>
           <p>Catálogo compartido de NexoTech con precios regulares, PYME y existencias.</p>
         </div>
-        {!supervision && !apiMode && <Button onClick={() => navigate(paths.sellerProductCreate)}>Nuevo producto</Button>}
+        {!supervision && <Button onClick={() => navigate(paths.sellerProductCreate)}>Nuevo producto</Button>}
       </header>
 
-        {apiMode ? (
-          <Alert title="Catálogo API en modo de solo lectura">
-            Se muestran productos activos del catálogo público. El backend no
-            ofrece endpoints para productos de un vendedor, ni para crear,
-            editar, activar o desactivar productos.
-          </Alert>
-        ) : (
+        {!apiMode && (
           <Alert title="Gestión de productos demostrativa">
             Esta pantalla usa el repositorio mock. Sus cambios no se guardan en
             el backend; no existen endpoints de gestión de productos.
           </Alert>
         )}
-        {!apiMode && searchParams.get('guardado') && <Notification variant="success" message="El producto se guardó en el repositorio mock y ya está disponible según su estado." />}
+        {searchParams.get('guardado') && <Notification variant="success" message={apiMode ? 'El producto se guardó correctamente en la API.' : 'El producto se guardó en el repositorio mock y ya está disponible según su estado.'} />}
       {error && <Alert variant="danger">{error}</Alert>}
       {actionError && <Notification variant="danger" message={actionError} />}
 
