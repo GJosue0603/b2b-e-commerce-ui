@@ -218,6 +218,93 @@
   color: var(--color-text);
 }
 
+.admin-users-toolbar {
+  grid-template-columns: minmax(18rem, 1.7fr) repeat(2, minmax(12rem, 1fr));
+  align-items: end;
+}
+
+.admin-users-toolbar > .ui-field {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-user-detail-trigger {
+  gap: 0.5rem;
+  align-items: center;
+  font-weight: 650;
+}
+
+.admin-user-detail {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.admin-user-detail__identity {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-low);
+}
+
+.admin-user-detail__avatar {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  flex: 0 0 3rem;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+  color: var(--color-primary);
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.admin-user-detail__identity h3,
+.admin-user-detail__identity p {
+  margin: 0;
+}
+
+.admin-user-detail__identity h3 {
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+.admin-user-detail__identity p {
+  margin-block-start: 0.2rem;
+  color: color-mix(in srgb, var(--color-text) 65%, transparent);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-user-detail__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.admin-user-detail .admin-description-list > div {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.admin-user-detail .admin-description-list dt {
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.admin-user-detail .admin-description-list dd {
+  font-size: 0.9375rem;
+  font-weight: 550;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .admin-table-scroll {
   overflow-x: auto;
   border: 1px solid var(--color-border);
@@ -446,6 +533,11 @@
   .admin-kpis,
   .admin-toolbar--filters,
   .admin-description-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-users-toolbar {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
 
