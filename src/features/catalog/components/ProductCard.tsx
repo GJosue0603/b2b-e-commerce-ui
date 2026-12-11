@@ -74,21 +74,31 @@ export function ProductCard({
           referenceDate={pricingReferenceDate}
           regularPrice={product.precioRegular}
         />
-        {cta.kind === 'detail' ? (
-          <Link className="product-card__cta" to={cta.to}>
-            {cta.label}
-          </Link>
-        ) : (
-          <Button
-            className="product-card__cta"
-            disabled={!available || cta.disabled}
-            fullWidth
-            loading={cta.loading}
-            onClick={cta.onClick}
-          >
-            {cta.label}
-          </Button>
-        )}
+        <div className="product-card__actions">
+          {(detailPath || cta.kind === 'detail') && (
+            <Link
+              aria-label={`Ver detalles de ${product.nombre}`}
+              className="product-card__action product-card__action--view"
+              to={detailPath ?? (cta.kind === 'detail' ? cta.to : '')}
+            >
+              <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+                <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" />
+                <circle cx="12" cy="12" r="2.75" />
+              </svg>
+              <span>{cta.kind === 'detail' ? cta.label : 'Ver'}</span>
+            </Link>
+          )}
+          {cta.kind === 'add-to-cart' && (
+            <Button
+              className="product-card__action product-card__action--add"
+              disabled={!available || cta.disabled}
+              loading={cta.loading}
+              onClick={cta.onClick}
+            >
+              {cta.label}
+            </Button>
+          )}
+        </div>
       </div>
     </article>
   )

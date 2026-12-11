@@ -154,7 +154,7 @@ describe('ProductCard y StockBadge', () => {
       '/imagen-personalizada.webp',
     )
     expect(document.querySelector('.product-card__media img')).toHaveAttribute('alt', '')
-    expect(screen.getByRole('link', { name: 'Ver detalle' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Ver detalles de Producto de prueba' })).toHaveAttribute(
       'href',
       '/producto/prueba',
     )
@@ -177,6 +177,25 @@ describe('ProductCard y StockBadge', () => {
     fireEvent.error(document.querySelector('.product-card__media img')!)
     expect(document.querySelector('.product-card__fallback svg')).toBeInTheDocument()
     expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it('ofrece ver el detalle y agregar al carrito como acciones independientes', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    renderCard({
+      cta: { kind: 'add-to-cart', label: 'Agregar al carrito', onClick },
+      detailPath: '/producto/producto-prueba',
+    })
+
+    const detailLink = screen.getByRole('link', {
+      name: 'Ver detalles de Producto de prueba',
+    })
+    expect(detailLink).toHaveAttribute('href', '/producto/producto-prueba')
+    expect(screen.getByRole('button', { name: 'Agregar al carrito' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Agregar al carrito' }))
+    expect(onClick).toHaveBeenCalledOnce()
+    expect(detailLink).toHaveAttribute('href', '/producto/producto-prueba')
   })
 
   it('integra el precio PYME cuando recibe acreditación activa y vigente', () => {
