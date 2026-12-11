@@ -105,6 +105,22 @@ describe('primitivas de interfaz', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('bloquea el scroll del fondo mientras está abierto y lo restaura al cerrar', () => {
+    document.body.style.overflow = 'auto'
+    document.documentElement.style.overflow = 'scroll'
+    const { rerender } = render(<Modal onClose={() => {}} open title="Detalle">Contenido</Modal>)
+
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.documentElement.style.overflow).toBe('hidden')
+
+    rerender(<Modal onClose={() => {}} open={false} title="Detalle">Contenido</Modal>)
+
+    expect(document.body.style.overflow).toBe('auto')
+    expect(document.documentElement.style.overflow).toBe('scroll')
+    document.body.style.overflow = ''
+    document.documentElement.style.overflow = ''
+  })
+
   it('compone la confirmación y comunica la acción elegida', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn()

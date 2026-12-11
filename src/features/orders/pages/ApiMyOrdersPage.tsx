@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { ApiOrder, ApiOrderPage, ApiOrderStatus } from '../../../api/contracts/orders'
 import { ordersApi } from '../../../api/services/orders'
 import { routePatterns } from '../../../app/router/paths'
-import { Alert, Badge, Button, EmptyState, Select, Skeleton, TablePagination } from '../../../shared/ui'
+import { Alert, Badge, Button, DropdownSelect, EmptyState, Skeleton, TablePagination, TextField } from '../../../shared/ui'
 import { formatCRC } from '../../../shared/utils/pricing'
 import { useAuth } from '../../auth/state'
 import { ApiOrderDetailDialog } from '../components'
@@ -42,6 +42,7 @@ export function ApiMyOrdersPage() {
   const { signOut, user } = useAuth()
   const userId = user?.id
   const [filter, setFilter] = useState<ApiOrderStatus | ''>('')
+  const [query, setQuery] = useState('')
   const [pageNumber, setPageNumber] = useState(1)
   const [reloadKey, setReloadKey] = useState(0)
   const [snapshot, setSnapshot] = useState<OrdersSnapshot | null>(null)
@@ -68,6 +69,12 @@ export function ApiMyOrdersPage() {
   }, [filter, key, pageNumber, reloadKey, signOut, userId])
 
   const state: PageState = snapshot?.key === key ? snapshot.state : { status: 'loading' }
+  const normalizedQuery = query.trim().toLocaleLowerCase('es')
+  const visibleOrders = state.status === 'success'
+    ? state.page.items.filter((order) => !normalizedQuery ||
+        `${order.id} ${order.estado} ${order.items.map((item) => item.nombreProducto).join(' ')}`
+          .toLocaleLowerCase('es').includes(normalizedQuery))
+    : []
 
   return (
     <div className="container orders-page">
@@ -76,12 +83,18 @@ export function ApiMyOrdersPage() {
         <p>Pedidos asociados a tu sesión autenticada.</p>
       </header>
       <div className="orders-api-toolbar">
-        <Select label="Filtrar por estado" onChange={(event) => { const value = event.target.value; setFilter(isApiOrderStatus(value) ? value : ''); setPageNumber(1) }} value={filter}>
-          <option value="">Todos los estados</option>
-          <option value="Pagado">Pagado</option>
-          <option value="Enviado">Enviado</option>
-          <option value="Entregado">Entregado</option>
-        </Select>
+        <TextField label="Buscar en esta página" onChange={(event) => { setQuery(event.target.value); setPageNumber(1) }} placeholder="Número o producto del pedido" type="search" value={query} />
+        <DropdownSelect<ApiOrderStatus | ''>
+          label="Filtrar por estado"
+          onChange={(value) => { setFilter(isApiOrderStatus(value) ? value : ''); setPageNumber(1) }}
+          options={[
+            { label: 'Todos los estados', value: '' },
+            { label: 'Pagado', value: 'Pagado' },
+            { label: 'Enviado', value: 'Enviado' },
+            { label: 'Entregado', value: 'Entregado' },
+          ]}
+          value={filter}
+        />
       </div>
       {state.status === 'loading' && <div aria-label="Cargando pedidos" className="orders-page__list"><Skeleton height="7rem" /><Skeleton height="7rem" /></div>}
       {state.status === 'error' && <Alert title="No pudimos cargar tus pedidos" variant="danger">{state.message}<Button onClick={() => setReloadKey((current) => current + 1)} size="sm" variant="secondary">Reintentar</Button></Alert>}
@@ -93,26 +106,27 @@ export function ApiMyOrdersPage() {
           title="No hay pedidos para mostrar"
         />
       )}
-      {state.status === 'success' && state.page.items.length > 0 && (
-        <section aria-label="Pedidos del comprador" className="orders-api-list">
-          {state.page.items.map((order: ApiOrder) => (
-            <article className="orders-api-card" key={order.id}>
-              <div className="orders-api-card__main">
-                <div>
-                  <strong>Pedido {order.id}</strong>
-                  <small>Creado {formatOrderDate(order.fechaCreacion)}</small>
-                </div>
-                <strong>{formatCRC(order.montoCrc)}</strong>
-              </div>
-              <div className="orders-api-card__meta">
-                <Badge variant={statusVariant(order.estado)}>{order.estado}</Badge>
-                <span>{order.esPyme ? 'Compra PYME' : 'Compra regular'}</span>
-                <span>{order.items.length} {order.items.length === 1 ? 'artículo' : 'artículos'}</span>
-              </div>
-              <Button onClick={() => setSelectedOrderId(order.id)} size="sm" variant="secondary">Ver detalle</Button>
-            </article>
-          ))}
-        </section>
+      {state.status === 'success' && state.page.items.length > 0 && visibleOrders.length === 0 && (
+        <EmptyState description="Prueba con otro número o producto; la búsqueda revisa solo esta página." title="No se encontraron pedidos" />
+      )}
+      {state.status === 'success' && visibleOrders.length > 0 && (
+        <div className="orders-api-table-scroll">
+          <table className="orders-api-table">
+            <thead><tr><th>Pedido</th><th>Fecha de creación</th><th>Estado</th><th>Artículos</th><th>Monto</th><th>Acciones</th></tr></thead>
+            <tbody>
+              {visibleOrders.map((order: ApiOrder) => (
+                <tr key={order.id}>
+                  <td><strong>{order.id}</strong></td>
+                  <td>{formatOrderDate(order.fechaCreacion)}</td>
+                  <td><Badge variant={statusVariant(order.estado)}>{order.estado}</Badge></td>
+                  <td>{order.items.length} {order.items.length === 1 ? 'artículo' : 'artículos'}</td>
+                  <td><strong>{formatCRC(order.montoCrc)}</strong></td>
+                  <td><Button onClick={() => setSelectedOrderId(order.id)} size="sm" variant="secondary">Ver detalle</Button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {state.status === 'success' && <TablePagination
         currentPage={state.page.numeroDePagina}

@@ -27,45 +27,62 @@
 }
 
 .orders-api-toolbar {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.orders-api-toolbar > * {
-  width: min(100%, 18rem);
-}
-
-.orders-api-list {
   display: grid;
+  grid-template-columns: minmax(14rem, 2fr) minmax(10rem, 1fr);
   gap: var(--space-2);
-}
-
-.orders-api-card {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  align-items: end;
+  padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
 
-.orders-api-card__main,
-.orders-api-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: space-between;
+.orders-api-toolbar > * {
+  min-width: 0;
+  width: 100%;
 }
 
-.orders-api-card__main > div {
-  display: grid;
-  gap: 0.25rem;
+.orders-api-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.orders-api-table {
+  width: 100%;
+  min-width: 48rem;
+  border-collapse: collapse;
+}
+
+.orders-api-table th,
+.orders-api-table td {
+  padding: 0.8rem var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.orders-api-table th {
+  background: var(--color-surface-low);
+  color: color-mix(in srgb, var(--color-text) 67%, transparent);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.orders-api-table td {
+  font-size: 0.8125rem;
+}
+
+.orders-api-table td strong {
   overflow-wrap: anywhere;
 }
 
-.orders-api-card__main small {
-  color: color-mix(in srgb, var(--color-text) 65%, transparent);
+@media (max-width: 40rem) {
+  .orders-api-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .api-order-detail {
