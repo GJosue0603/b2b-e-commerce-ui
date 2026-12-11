@@ -455,6 +455,13 @@
   transform: translateX(0.2rem);
 }
 
+.store-footer__link--disabled {
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+  cursor: not-allowed;
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+
 .store-footer small {
   color: color-mix(in srgb, var(--color-text) 68%, transparent);
 }

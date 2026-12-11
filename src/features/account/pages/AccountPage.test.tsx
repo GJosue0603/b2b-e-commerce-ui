@@ -29,6 +29,7 @@ describe('AccountPage', () => {
     expect(
       screen.queryByRole('navigation', { name: 'Secciones de mi cuenta' }),
     ).toBeNull()
+    expect(screen.queryByRole('contentinfo')).toBeNull()
   })
 
   it('organiza el perfil en datos personales y de contacto', async () => {

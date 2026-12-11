@@ -8,6 +8,8 @@ export interface StoreFooterProps {
 }
 
 export function StoreFooter({ authenticated = false, role = 'comprador' }: StoreFooterProps) {
+  const canOpenAccreditation = !authenticated || role === 'comprador'
+
   return (
     <footer className="store-footer">
       <div className="container store-footer__content">
@@ -42,7 +44,17 @@ export function StoreFooter({ authenticated = false, role = 'comprador' }: Store
         <section className="store-footer__group">
           <h2>Empresas y PYMES</h2>
           <nav aria-label="Empresas y PYMES">
-            <Link to={routePatterns.accreditationStatus}>Acreditación PYME</Link>
+            {canOpenAccreditation ? (
+              <Link to={routePatterns.accreditationStatus}>Acreditación PYME</Link>
+            ) : (
+              <span
+                aria-disabled="true"
+                className="store-footer__link--disabled"
+                title="Disponible únicamente para cuentas de comprador"
+              >
+                Acreditación PYME
+              </span>
+            )}
             <span>Facturación electrónica</span>
             <span>Soporte y garantías</span>
           </nav>
