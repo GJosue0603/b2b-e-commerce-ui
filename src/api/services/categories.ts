@@ -1,5 +1,5 @@
 import type { ApiPage, ApiPageQuery } from '../contracts/common'
-import type { ApiCategory, ApiCategoryInput } from '../contracts/catalog'
+import type { ApiCategory, ApiCategoryInput, ApiCategoryWriteResponse } from '../contracts/catalog'
 import { apiClient, type ApiClient, type ApiRequestOptions } from '../http-client'
 import { toPageQueryString } from './query'
 
@@ -8,8 +8,8 @@ export function createCategoriesApi(client: ApiClient = apiClient) {
     createCategory(
       input: ApiCategoryInput,
       options?: ApiRequestOptions,
-    ): Promise<ApiCategory | undefined> {
-      return client.post<ApiCategory, ApiCategoryInput>(
+    ): Promise<ApiCategoryWriteResponse | undefined> {
+      return client.post<ApiCategoryWriteResponse, ApiCategoryInput>(
         'categorias',
         input,
         options,
@@ -50,8 +50,8 @@ export function createCategoriesApi(client: ApiClient = apiClient) {
       categoryId: string,
       input: ApiCategoryInput,
       options?: ApiRequestOptions,
-    ): Promise<ApiCategory | undefined> {
-      return client.put<ApiCategory, ApiCategoryInput>(
+    ): Promise<ApiCategoryWriteResponse | undefined> {
+      return client.put<ApiCategoryWriteResponse, ApiCategoryInput>(
         `categorias/${encodeURIComponent(categoryId)}`,
         input,
         options,

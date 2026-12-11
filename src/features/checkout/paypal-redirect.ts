@@ -1,6 +1,4 @@
 const PAYPAL_APPROVAL_HOSTS = new Set([
-  'paypal.com',
-  'www.paypal.com',
   'sandbox.paypal.com',
   'www.sandbox.paypal.com',
 ])

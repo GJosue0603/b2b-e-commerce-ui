@@ -24,6 +24,7 @@ export function ApiCheckoutPage() {
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const submitting = useRef(false)
+  const returnConfigured = import.meta.env.VITE_PAYPAL_RETURN_CONFIGURED === 'true'
 
   const startPayment = async () => {
     if (submitting.current) return
@@ -159,6 +160,7 @@ export function ApiCheckoutPage() {
               </ul>
             </section>
           )}
+          {!returnConfigured && <Alert title="Pago bloqueado por configuración" variant="warning">No se iniciará un pago hasta confirmar y configurar en el backend URLs HTTPS PayPal:ReturnUrl y PayPal:CancelUrl que regresen a /pago/resultado.</Alert>}
           <p className="checkout-api-prerequisite">
             Para volver a esta pantalla después de PayPal, el backend debe configurar
             <code> PayPal:ReturnUrl </code> y <code>PayPal:CancelUrl</code> con URLs HTTPS
@@ -169,7 +171,7 @@ export function ApiCheckoutPage() {
         <div className="checkout-page__summary-column">
           <CheckoutSummary
             apiMode
-            canContinue={Boolean(user?.rol === 'comprador' && !empty && cart.status === 'success')}
+            canContinue={Boolean(returnConfigured && user?.rol === 'comprador' && !empty && cart.status === 'success')}
             errorMessage={error}
             loading={creating}
             onContinue={() => void startPayment()}

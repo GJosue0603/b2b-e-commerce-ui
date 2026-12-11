@@ -120,13 +120,6 @@ describe('gestión de catálogo del Vendedor', () => {
       id: '507f1f77bcf86cd799439012',
       nombre: 'Categoría académica API',
       descripcion: 'Categoría devuelta por la API',
-      activo: true,
-      creadoPor: {
-        id: '507f1f77bcf86cd799439013',
-        nombre: 'Usuario de prueba',
-        rol: 'ADMINISTRADOR',
-      },
-      fechaCreacion: '2026-01-01T00:00:00Z',
     }
     const product = {
       id: '507f1f77bcf86cd799439011',
@@ -185,5 +178,6 @@ describe('gestión de catálogo del Vendedor', () => {
     await user.click(screen.getByRole('button', { name: 'Nuevo producto' }))
     expect(await screen.findByRole('heading', { name: 'Nuevo producto' })).toBeVisible()
     expect(screen.getByLabelText('Nombre*')).toBeVisible()
+    expect(await screen.findByRole('option', { name: 'Categoría académica API' })).toBeVisible()
   })
 })

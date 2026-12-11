@@ -6,6 +6,7 @@ import type { SolicitudPyme, Usuario } from '../../../domain'
 import { FilterIcon, SearchIcon } from '../../../shared/navigation/StoreIcons'
 import { Alert, Badge, Button, KpiCard, Modal, Skeleton, TablePagination, TextField } from '../../../shared/ui'
 import { pymeApi, type ApiPage, type ApiPymeListQuery, type ApiPymeRequest, type ApiPymeRequestStatus } from '../../../api/services'
+import { ApiHttpError } from '../../../api/http-client'
 import { getPymeErrorMessage } from '../../accreditation/api-accreditation'
 import { useAuth } from '../../auth/state'
 import { ApiAdminAccreditationDetail } from './AdminAccreditationDetailPage'
@@ -214,6 +215,7 @@ async function searchRequests(filters: ApiPymeListQuery, query: string, signal: 
 }
 
 function ApiAdminAccreditationsPage() {
+  const { signOut } = useAuth()
   const [page, setPage] = useState(1)
   const [reviewId, setReviewId] = useState<string>()
   const [draftQuery, setDraftQuery] = useState('')
@@ -252,6 +254,7 @@ function ApiAdminAccreditationsPage() {
         setResponse({ filters, page: apiPage, data })
       } catch (reason) {
         if (!signal.aborted) {
+          if (reason instanceof ApiHttpError && reason.status === 401) await signOut()
           setResponse({ filters, page: apiPage, error: getPymeErrorMessage(reason, 'No fue posible cargar las solicitudes.') })
         }
       }
@@ -259,7 +262,7 @@ function ApiAdminAccreditationsPage() {
 
     void load()
     return () => controller.abort()
-  }, [apiPage, filters])
+  }, [apiPage, filters, signOut])
 
   const current = response?.filters === filters && response.page === apiPage ? response : undefined
   const { data, error } = current ?? {}

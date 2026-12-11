@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAppServices } from '../../../app/services'
 import { createCatalogApi } from '../../../api/services/catalog'
 import { mapApiManagedProduct } from '../../../api/mappers/catalog'
-import { loadAllApiPages } from '../../../api/pagination'
+import type { ApiPage } from '../../../api/contracts/common'
 import type { Categoria, Producto } from '../../../domain'
+import { ApiHttpError } from '../../../api/http-client'
+import { useAuth } from '../../auth/state'
 import {
   resolveCatalogDataMode,
   useCatalogReader,
@@ -16,7 +18,8 @@ function getCatalogErrorMessage(reason: unknown, apiMode: boolean) {
     : 'No se pudo cargar el catálogo demostrativo.'
 }
 
-export function useManagedCatalog() {
+export function useManagedCatalog(page: number, query: string, categoryId: string) {
+  const { signOut } = useAuth()
   const { catalog } = useAppServices()
   const catalogReader = useCatalogReader()
   const apiMode = resolveCatalogDataMode() === 'api'
@@ -24,17 +27,20 @@ export function useManagedCatalog() {
   const [categories, setCategories] = useState<readonly Categoria[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [pageInfo, setPageInfo] = useState<Pick<ApiPage<Producto>, 'cantidadTotalDeItems' | 'numeroDePagina' | 'totalDePaginas'> | null>(null)
 
   const fetchCatalog = useCallback(
     async (signal?: AbortSignal) => {
       const options = signal ? { signal } : undefined
       return apiMode
         ? Promise.all([
-            loadAllApiPages((numeroDePagina, cantidadPorPagina) =>
-              createCatalogApi().listManagedProducts(
-                { numeroDePagina, cantidadPorPagina }, options,
-              ),
-            ).then((items) => items.map(mapApiManagedProduct)),
+            createCatalogApi().listManagedProducts(
+              { numeroDePagina: page, cantidadPorPagina: 8, busqueda: query || undefined, categoriaId: categoryId || undefined }, options,
+            ).then((response) => {
+              if (!response) throw new Error('La API devolvió una página de productos vacía.')
+              setPageInfo({ cantidadTotalDeItems: response.cantidadTotalDeItems, numeroDePagina: response.numeroDePagina, totalDePaginas: response.totalDePaginas })
+              return response.items.map(mapApiManagedProduct)
+            }),
             catalogReader.listCategories(options),
           ])
         : Promise.all([
@@ -42,7 +48,7 @@ export function useManagedCatalog() {
             catalog.listManagedCategories(options),
           ])
     },
-    [apiMode, catalog, catalogReader],
+    [apiMode, catalog, catalogReader, page, query, categoryId],
   )
 
   const reload = useCallback(async () => {
@@ -52,12 +58,14 @@ export function useManagedCatalog() {
       const [nextProducts, nextCategories] = await fetchCatalog()
       setProducts(nextProducts)
       setCategories(nextCategories)
+      if (!apiMode) setPageInfo(null)
     } catch (reason) {
+      if (reason instanceof ApiHttpError && reason.status === 401) await signOut()
       setError(getCatalogErrorMessage(reason, apiMode))
     } finally {
       setLoading(false)
     }
-  }, [apiMode, fetchCatalog])
+  }, [apiMode, fetchCatalog, signOut])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -69,6 +77,7 @@ export function useManagedCatalog() {
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
+          if (reason instanceof ApiHttpError && reason.status === 401) void signOut()
           setError(getCatalogErrorMessage(reason, apiMode))
         }
       })
@@ -76,7 +85,7 @@ export function useManagedCatalog() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [apiMode, fetchCatalog])
+  }, [apiMode, fetchCatalog, signOut])
 
-  return { categories, error, loading, products, reload }
+  return { categories, error, loading, pageInfo, products, reload }
 }

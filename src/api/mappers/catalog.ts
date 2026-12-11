@@ -1,5 +1,5 @@
 import type { Categoria, Colaborador, Producto } from '../../domain'
-import type { ApiCategory, ApiManagedProduct, ApiProduct } from '../contracts/catalog'
+import type { ApiCategory, ApiCategoryWriteResponse, ApiManagedProduct, ApiProduct } from '../contracts/catalog'
 import type { ApiCollaborator } from '../contracts/common'
 import { ApiResponseError } from '../http-client'
 
@@ -10,20 +10,22 @@ function mapCollaborator(collaborator: ApiCollaborator): Colaborador {
   }
 }
 
-export function mapApiCategory(category: ApiCategory): Categoria {
+export function mapApiCategory(category: ApiCategory | ApiCategoryWriteResponse): Categoria {
   return {
     id: category.id,
     nombre: category.nombre,
     descripcion: category.descripcion,
-    activo: category.activo,
-    ...(category.creadoPor
+    ...('activo' in category ? { activo: category.activo } : {}),
+    ...('creadoPor' in category && category.creadoPor
       ? { creadoPor: mapCollaborator(category.creadoPor) }
       : {}),
-    fechaCreacion: category.fechaCreacion,
-    ...(category.modificadoPor
+    ...('fechaCreacion' in category && category.fechaCreacion
+      ? { fechaCreacion: category.fechaCreacion }
+      : {}),
+    ...('modificadoPor' in category && category.modificadoPor
       ? { modificadoPor: mapCollaborator(category.modificadoPor) }
       : {}),
-    ...(category.fechaModificacion
+    ...('fechaModificacion' in category && category.fechaModificacion
       ? { fechaModificacion: category.fechaModificacion }
       : {}),
   }

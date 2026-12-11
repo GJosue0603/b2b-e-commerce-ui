@@ -9,9 +9,9 @@ export interface Categoria {
   readonly id: EntityId
   readonly nombre: string
   readonly descripcion: string
-  readonly activo: boolean
+  readonly activo?: boolean
   readonly creadoPor?: Colaborador
-  readonly fechaCreacion: IsoDateTime
+  readonly fechaCreacion?: IsoDateTime
   readonly modificadoPor?: Colaborador
   readonly fechaModificacion?: IsoDateTime
 }

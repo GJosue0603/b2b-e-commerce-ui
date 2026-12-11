@@ -1,13 +1,15 @@
-import type { ApiCollaborator } from './common'
-
 export interface ApiCategory {
   readonly id: string
   readonly nombre: string
   readonly descripcion: string
+}
+
+/** POST/PUT currently return the full category model; GET uses ApiCategory. */
+export interface ApiCategoryWriteResponse extends ApiCategory {
   readonly activo: boolean
-  readonly creadoPor: ApiCollaborator | null
+  readonly creadoPor?: import('./common').ApiCollaborator | null
   readonly fechaCreacion: string
-  readonly modificadoPor?: ApiCollaborator | null
+  readonly modificadoPor?: import('./common').ApiCollaborator | null
   readonly fechaModificacion?: string | null
 }
 

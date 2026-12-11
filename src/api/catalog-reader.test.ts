@@ -7,13 +7,6 @@ const category: ApiCategory = {
   id: '65f000000000000000000001',
   nombre: 'Audio',
   descripcion: 'Productos de audio',
-  activo: true,
-  creadoPor: {
-    id: '65f000000000000000000010',
-    nombre: 'Admin',
-    rol: 'ADMINISTRADOR',
-  },
-  fechaCreacion: '2026-10-01T10:00:00Z',
 }
 
 const product: ApiProduct = {
@@ -119,5 +112,25 @@ describe('adaptador HTTP del catálogo', () => {
     await expect(
       createApiCatalogReader().getProductById(product.id),
     ).rejects.toBeInstanceOf(ApiHttpError)
+  })
+
+  it.each([401, 403])('propaga HTTP %s al consultar una categoría en vez de usar datos demo', async (status) => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify('Acceso denegado.'), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ))
+    await expect(createApiCatalogReader().getCategoryById(category.id)).rejects.toMatchObject({ status })
+  })
+
+  it('traduce 404 de categoría a inexistente', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify('Categoría no encontrada.'), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ))
+    await expect(createApiCatalogReader().getCategoryById(category.id)).resolves.toBeNull()
   })
 })

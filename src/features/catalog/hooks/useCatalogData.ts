@@ -35,7 +35,7 @@ export function useCatalogData(filters: CatalogQuery): AsyncState<CatalogData> {
       const [categories, products] = await Promise.all([categoriesPromise, catalog.listProducts({ signal: controller.signal })])
       return { categories, products }
     })().then(({ categories, products, page }) => {
-      setState({ status: 'success', data: { categories: categories.filter((category) => category.activo), products, ...(page ? { page } : {}) } })
+      setState({ status: 'success', data: { categories: categories.filter((category) => category.activo !== false), products, ...(page ? { page } : {}) } })
     })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return

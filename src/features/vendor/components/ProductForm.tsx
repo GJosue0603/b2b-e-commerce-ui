@@ -166,7 +166,7 @@ export function ProductForm({ apiMode = false, categories, categoriesLoading = f
 
   const informationSection = <section className="vendor-panel"><h2>Información general</h2>
     <TextField error={errors.nombre} label="Nombre" onChange={(event) => setNombre(event.target.value)} required value={nombre} />
-    <Select disabled={!categoriesLoading && categories.length === 0} error={errors.categoriaId} label="Categoría" loading={categoriesLoading} onChange={(event) => setCategoriaId(event.target.value)} required value={categoriaId}><option value="">{categoriesLoading ? 'Cargando categorías…' : categories.length ? 'Selecciona una categoría' : 'No hay categorías activas disponibles'}</option>{categories.filter((category) => category.activo || category.id === categoriaId).map((category) => <option key={category.id} value={category.id}>{category.nombre}</option>)}</Select>
+    <Select disabled={!categoriesLoading && categories.length === 0} error={errors.categoriaId} label="Categoría" loading={categoriesLoading} onChange={(event) => setCategoriaId(event.target.value)} required value={categoriaId}><option value="">{categoriesLoading ? 'Cargando categorías…' : categories.length ? 'Selecciona una categoría' : 'No hay categorías activas disponibles'}</option>{categories.filter((category) => category.activo !== false || category.id === categoriaId).map((category) => <option key={category.id} value={category.id}>{category.nombre}</option>)}</Select>
     <Textarea className="vendor-product-description" error={errors.descripcion} label="Descripción" onChange={(event) => setDescripcion(event.target.value)} required rows={2} value={descripcion} />
   </section>
 

@@ -38,6 +38,7 @@ export function CategoriesPage() {
   const [categories, setCategories] = useState<readonly Categoria[]>([])
   const [products, setProducts] = useState<readonly Producto[]>([])
   const [page, setPage] = useState(1)
+  const [showInactive, setShowInactive] = useState(false)
   const [pageInfo, setPageInfo] = useState<Pick<
     ApiPage<Categoria>,
     'cantidadTotalDeItems' | 'numeroDePagina' | 'totalDePaginas'
@@ -56,7 +57,7 @@ export function CategoriesPage() {
     try {
       if (apiMode) {
         const result = await adminCategoriesApi.listCategoriesPage(
-          { numeroDePagina: page, cantidadPorPagina: PAGE_SIZE },
+          { numeroDePagina: page, cantidadPorPagina: PAGE_SIZE, ...(showInactive ? { activo: false } : {}) },
           { signal },
         )
         if (signal?.aborted) return
@@ -91,7 +92,7 @@ export function CategoriesPage() {
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [apiMode, catalog, page, signOut])
+  }, [apiMode, catalog, page, showInactive, signOut])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -200,20 +201,20 @@ export function CategoriesPage() {
             products.filter((product) => product.categoriaId === category.id).length,
         }]
       : []),
-    { id: 'status', header: 'Estado', render: (category) => <Badge variant={category.activo ? 'success' : 'neutral'}>{category.activo ? 'Activa' : 'Inactiva'}</Badge> },
+    { id: 'status', header: 'Estado', render: (category) => category.activo === undefined ? <Badge variant="neutral">Desconocido</Badge> : <Badge variant={category.activo ? 'success' : 'neutral'}>{category.activo ? 'Activa' : 'Inactiva'}</Badge> },
     {
       id: 'actions',
       header: 'Acciones',
       align: 'right',
       render: (category) => (
         <div className="vendor-row-actions">
-          {category.activo && (
+          {category.activo === true && (
             <>
               <Button disabled={apiMode && !canManageApiCategories} onClick={() => openEdit(category)} size="sm" variant="secondary">Editar</Button>
               <Button disabled={apiMode && !canManageApiCategories} onClick={() => setPendingDeactivate(category)} size="sm" variant="danger">Desactivar</Button>
             </>
           )}
-          {!category.activo && <span>Sin acciones disponibles</span>}
+          {category.activo !== true && <span>Sin acciones disponibles</span>}
         </div>
       ),
     },
@@ -243,6 +244,7 @@ export function CategoriesPage() {
 
       <div className="vendor-filters vendor-filters--single">
         <TextField label={apiMode ? 'Buscar en esta página' : 'Buscar categorías'} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre o descripción" type="search" value={query} />
+        {apiMode && canManageApiCategories && <label><input checked={showInactive} onChange={(event) => { setLoading(true); setError(null); setPage(1); setShowInactive(event.target.checked) }} type="checkbox" /> Ver categorías inactivas</label>}
       </div>
 
       {loading ? <Skeleton height="16rem" /> : error ? null : filteredCategories.length === 0 ? (

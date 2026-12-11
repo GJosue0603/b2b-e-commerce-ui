@@ -73,7 +73,6 @@ export function ApiPaymentResultPage() {
         try {
           const stored = readPaymentAttempt(userId)
           if (stored.status === 'valid') payment = stored.attempt.payment
-          clearPaymentAttempt(userId)
         } catch {
           // No se llama captura después de un retorno explícito de cancelación.
         }

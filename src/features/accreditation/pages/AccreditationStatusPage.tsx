@@ -5,6 +5,7 @@ import { useAppServices } from '../../../app/services'
 import { Alert, Button, Notification, Skeleton } from '../../../shared/ui'
 import { Badge, Modal, TablePagination } from '../../../shared/ui'
 import { pymeApi, type ApiPage, type ApiPymeRequest } from '../../../api/services'
+import { ApiHttpError } from '../../../api/http-client'
 import type { AsyncState } from '../../../services'
 import type { DemoScenarioId } from '../../../services'
 import { useAuth } from '../../auth/state'
@@ -139,6 +140,7 @@ export function AccreditationStatusPage() {
 const apiStatusVariants = { Aprobada: 'success', Pendiente: 'warning', Rechazada: 'danger' } as const
 
 function ApiAccreditationStatusPage() {
+  const { signOut } = useAuth()
   const createFormId = useId()
   const [page, setPage] = useState(1)
   const [reload, setReload] = useState(0)
@@ -163,7 +165,10 @@ function ApiAccreditationStatusPage() {
         const response = await pymeApi.list({ mias: true, numeroDePagina: page, cantidadPorPagina: 10 }, signal)
         if (!signal.aborted) setResult(response)
       } catch (reason) {
-        if (!signal.aborted) setError(getPymeErrorMessage(reason, 'No fue posible consultar tus solicitudes.'))
+        if (!signal.aborted) {
+          if (reason instanceof ApiHttpError && reason.status === 401) await signOut()
+          setError(getPymeErrorMessage(reason, 'No fue posible consultar tus solicitudes.'))
+        }
       } finally {
         if (!signal.aborted) setLoading(false)
       }
@@ -174,7 +179,7 @@ function ApiAccreditationStatusPage() {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [page, reload])
+  }, [page, reload, signOut])
 
   return (
     <div className="container accreditation-page accreditation-status-page">

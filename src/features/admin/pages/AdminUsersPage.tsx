@@ -30,6 +30,7 @@ export function AdminUsersPage() {
   const [pymeUserIds, setPymeUserIds] = useState<ReadonlySet<string>>(new Set())
   const [query, setQuery] = useState('')
   const [role, setRole] = useState<RolUsuario | 'todos'>('todos')
+  const [activeFilter, setActiveFilter] = useState<'todos' | 'activos' | 'inactivos'>('todos')
   const [page, setPage] = useState(1)
   const [pageInfo, setPageInfo] = useState<Pick<
     ApiPage<Usuario>,
@@ -48,7 +49,7 @@ export function AdminUsersPage() {
     const loadDirectory = async () => {
       if (authMode === 'api') {
         const result = await adminUsersApi.listUsersPage(
-          { numeroDePagina: page, cantidadPorPagina: PAGE_SIZE },
+          { numeroDePagina: page, cantidadPorPagina: PAGE_SIZE, ...(activeFilter !== 'todos' ? { activo: activeFilter === 'activos' } : {}) },
           { signal: controller.signal },
         )
         if (!active) return
@@ -98,7 +99,7 @@ export function AdminUsersPage() {
       active = false
       controller.abort()
     }
-  }, [authMode, page, pyme, signOut, users])
+  }, [activeFilter, authMode, page, pyme, signOut, users])
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('es')
@@ -154,6 +155,7 @@ export function AdminUsersPage() {
       <div className="admin-toolbar admin-toolbar--filters">
         <TextField label={authMode === 'api' ? 'Buscar en esta página' : 'Buscar usuario'} onChange={(event) => { setQuery(event.target.value); if (authMode === 'api' && page !== 1) { setLoading(true); setError(undefined); setPage(1) } }} placeholder="Nombre, correo o ID" type="search" value={query} />
         <label>Filtrar por rol en {authMode === 'api' ? 'esta página' : 'el directorio'}<select onChange={(event) => { setRole(event.target.value as RolUsuario | 'todos'); if (authMode === 'api' && page !== 1) { setLoading(true); setError(undefined); setPage(1) } }} value={role}><option value="todos">Todos los roles</option><option value="comprador">Compradores</option><option value="vendedor">Vendedores</option><option value="administrador">Administradores</option></select></label>
+        {authMode === 'api' && <label>Estado del usuario en el directorio<select onChange={(event) => { setActiveFilter(event.target.value as typeof activeFilter); setLoading(true); setError(undefined); setPage(1) }} value={activeFilter}><option value="todos">Todos los estados</option><option value="activos">Activos</option><option value="inactivos">Inactivos</option></select></label>}
       </div>
       {loading && <Skeleton height="24rem" />}
       {error && <Alert variant="danger">{error}</Alert>}

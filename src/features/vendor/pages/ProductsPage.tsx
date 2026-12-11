@@ -27,7 +27,7 @@ import { createProduct } from '../usecases/createProduct'
 import { resolveCatalogDataMode, useCatalogReader } from '../../catalog/hooks/useCatalogReader'
 import { createCatalogApi } from '../../../api/services/catalog'
 import { ApiHttpError } from '../../../api/http-client'
-import { clearApiAccessToken } from '../../../api/access-token-store'
+import { useAuth } from '../../auth/state'
 import './vendor-pages.css'
 
 type StockFilter = 'todos' | 'disponible' | 'bajo' | 'agotado'
@@ -85,7 +85,7 @@ function ProductImage({ product }: { readonly product: Producto }) {
 export function ProductsPage({ initialCreateOpen = false, supervision = false }: ProductsPageProps) {
   const { catalog } = useAppServices()
   const catalogReader = useCatalogReader()
-  const { categories, error, loading, products, reload } = useManagedCatalog()
+  const { signOut } = useAuth()
   const apiMode = resolveCatalogDataMode() === 'api'
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -103,6 +103,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
+  const { categories, error, loading, pageInfo, products, reload } = useManagedCatalog(page, query.trim(), categoryId)
 
   useEffect(() => {
     if (initialCreateOpen) {
@@ -119,6 +120,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
+          if (reason instanceof ApiHttpError && reason.status === 401) void signOut()
           setCreateCategoriesError(reason instanceof Error ? reason.message : 'No se pudieron cargar las categorías.')
         }
       })
@@ -126,7 +128,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
         if (!controller.signal.aborted) setCreateCategoriesLoading(false)
       })
     return () => controller.abort()
-  }, [catalogReader, categoryReloadKey, creatingProduct])
+  }, [catalogReader, categoryReloadKey, creatingProduct, signOut])
 
   const filteredProducts = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('es')
@@ -139,7 +141,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
-  const visibleProducts = filteredProducts.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+  const visibleProducts = apiMode ? filteredProducts : filteredProducts.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
   const categoryNames = new Map(categories.map((category) => [category.id, category.nombre]))
   const columns: readonly DataTableColumn<Producto>[] = [
@@ -222,7 +224,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
       await reload()
     } catch (reason) {
       const status = reason instanceof ApiHttpError ? reason.status : 0
-      if (status === 401) clearApiAccessToken()
+      if (status === 401) void signOut()
       setActionError(status === 401 ? 'La sesión expiró. Inicia sesión nuevamente.' : status === 403 ? 'No tienes permisos para desactivar productos.' : status === 404 ? 'El producto ya no existe.' : status === 409 ? 'El producto no puede desactivarse por un conflicto de catálogo.' : 'No se pudo actualizar el estado del producto.')
     } finally {
       setSaving(false)
@@ -231,7 +233,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
 
   const mutationError = (reason: unknown) => {
     const status = reason instanceof ApiHttpError ? reason.status : 0
-    if (status === 401) clearApiAccessToken()
+    if (status === 401) void signOut()
     return status === 401 ? 'La sesión expiró. Inicia sesión nuevamente.'
       : status === 403 ? 'No tienes permisos para gestionar productos.'
         : status === 404 ? 'El producto ya no existe.'
@@ -331,7 +333,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
       <div className="vendor-filters">
         <TextField label="Buscar productos" onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Nombre o descripción" type="search" value={query} />
         <DropdownSelect label="Categoría" onChange={(value) => { setCategoryId(value); setPage(1) }} options={[{ label: 'Todas', value: '' }, ...categories.map((category) => ({ label: category.nombre, value: category.id }))]} value={categoryId} />
-        <DropdownSelect<StockFilter> label="Inventario" onChange={(value) => { setStock(value); setPage(1) }} options={[
+        <DropdownSelect<StockFilter> label={apiMode ? 'Inventario en esta página' : 'Inventario'} onChange={(value) => { setStock(value); setPage(1) }} options={[
           { label: 'Todos', value: 'todos' },
           { label: 'Disponible', value: 'disponible' },
           { label: 'Bajo stock', value: 'bajo' },
@@ -344,13 +346,11 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
       ) : filteredProducts.length === 0 ? (
         <EmptyState description="Prueba otra búsqueda o combinación de filtros." title="No hay productos que coincidan" />
       ) : (
-        <>
-          <div className="vendor-products-table">
-            <DataTable caption="Productos administrados en NexoTech" columns={columns} getRowKey={(product) => product.id} rows={visibleProducts} scrollable />
-          </div>
-          <TablePagination currentPage={currentPage} totalItems={filteredProducts.length} pageSize={PAGE_SIZE} itemLabel="productos" label="Paginación de productos" onPageChange={setPage} />
-        </>
+        <div className="vendor-products-table">
+          <DataTable caption="Productos administrados en NexoTech" columns={columns} getRowKey={(product) => product.id} rows={visibleProducts} scrollable />
+        </div>
       )}
+      {!loading && !error && (!apiMode || pageInfo) && <TablePagination currentPage={apiMode ? (pageInfo?.numeroDePagina ?? 1) : currentPage} totalItems={apiMode ? (pageInfo?.cantidadTotalDeItems ?? filteredProducts.length) : filteredProducts.length} totalPages={apiMode ? pageInfo?.totalDePaginas : undefined} pageSize={PAGE_SIZE} itemLabel="productos" label="Paginación de productos" onPageChange={setPage} />}
 
       <ConfirmDialog
         confirmLabel={pendingToggle?.activo ? 'Desactivar' : 'Activar'}

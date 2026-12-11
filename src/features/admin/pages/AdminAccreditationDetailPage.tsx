@@ -9,6 +9,7 @@ import { useAuth } from '../../auth/state'
 import { pymeApi, type ApiPymeRequest } from '../../../api/services'
 import { ApiAccreditationRequestDetail } from '../../accreditation/components'
 import { getAvailablePymeCertificate, getPymeErrorMessage, savePymeCertificate } from '../../accreditation/api-accreditation'
+import { ApiHttpError } from '../../../api/http-client'
 import { formatAdminDate } from './admin-utils'
 import './admin-pages.css'
 
@@ -104,6 +105,7 @@ export function ApiAdminAccreditationDetail({
   readonly onResolved?: () => void
   readonly requestId: string
 }) {
+  const { signOut } = useAuth()
   const [request, setRequest] = useState<ApiPymeRequest>()
   const [loading, setLoading] = useState(true)
   const [resolving, setResolving] = useState(false)
@@ -123,6 +125,7 @@ export function ApiAdminAccreditationDetail({
         if (signal.aborted) return
         setRequest(value)
       } catch (cause) {
+        if (cause instanceof ApiHttpError && cause.status === 401) await signOut()
         if (!signal.aborted) setError(getPymeErrorMessage(cause, 'No fue posible consultar el expediente.'))
         return
       } finally {
@@ -133,13 +136,14 @@ export function ApiAdminAccreditationDetail({
         const pdf = await getAvailablePymeCertificate(requestId, signal)
         if (!signal.aborted) setCertificate(pdf)
       } catch (cause) {
+        if (cause instanceof ApiHttpError && cause.status === 401) await signOut()
         if (!signal.aborted) setCertificateError(getPymeErrorMessage(cause, 'No fue posible consultar la constancia.'))
       }
     }
 
     void load()
     return () => controller.abort()
-  }, [requestId])
+  }, [requestId, signOut])
 
   const resolve = async (estado: 'Aprobada' | 'Rechazada') => {
     if (resolving) return
@@ -156,6 +160,7 @@ export function ApiAdminAccreditationDetail({
       notify({ title: 'Dictamen registrado', message: `La solicitud fue ${estado === 'Aprobada' ? 'aprobada' : 'rechazada'} correctamente.`, variant: 'success' })
       onResolved?.()
     } catch (cause) {
+      if (cause instanceof ApiHttpError && cause.status === 401) await signOut()
       notify({ title: 'No se pudo registrar el dictamen', message: getPymeErrorMessage(cause), variant: 'danger' })
     } finally {
       setResolving(false)

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { AppServicesProvider } from '../../../app/services'
+import { AuthContext, type AuthContextValue } from '../../auth/state/auth-context'
 import { createMockServices } from '../../../mocks/repositories'
 import { productos } from '../../../mocks/fixtures/productos'
 import { ProductsPage } from './ProductsPage'
@@ -14,8 +15,16 @@ describe('paginación de productos', () => {
       Array.from({ length: 200 }, (_, i) => ({ ...productos[0], id: `producto-${i + 1}`, nombre: `Producto ${String(i + 1).padStart(3, '0')}` })),
     )
     const user = userEvent.setup()
+    const auth: AuthContextValue = {
+      actionStatus: 'idle', authMode: 'demo', profileError: null, profileStatus: 'ready',
+      reloadProfile: () => {}, register: async () => ({ ok: false, message: '' }),
+      resendVerificationCode: async () => ({ ok: false, message: '' }),
+      signIn: async () => ({ ok: false, message: '' }), signOut: async () => {}, status: 'ready',
+      updateProfile: async () => ({ ok: false, message: '' }), user: null,
+      verifyEmail: async () => ({ ok: false, message: '' }),
+    }
     const router = createMemoryRouter([{ path: '*', element: <ProductsPage supervision /> }])
-    render(<AppServicesProvider services={services}><RouterProvider router={router} /></AppServicesProvider>)
+    render(<AuthContext.Provider value={auth}><AppServicesProvider services={services}><RouterProvider router={router} /></AppServicesProvider></AuthContext.Provider>)
     await screen.findByText('Producto 001')
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(9)
     expect(screen.queryByText('Producto 009')).toBeNull()

@@ -136,6 +136,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_AUTH_MODE', 'api')
   vi.stubEnv('VITE_CATALOG_DATA_MODE', 'api')
   vi.stubEnv('VITE_CART_DATA_MODE', 'api')
+  vi.stubEnv('VITE_PAYPAL_RETURN_CONFIGURED', 'true')
   sessionStorage.removeItem(API_SESSION_STORAGE_KEY)
   clearPaymentAttempt(userId)
   setApiAccessToken('api-test-token', Date.now() + 60_000)
@@ -150,6 +151,17 @@ afterEach(() => {
 })
 
 describe('checkout y retorno de pagos API', () => {
+  it('bloquea el pago si no se confirmó la configuración del retorno HTTPS', async () => {
+    vi.stubEnv('VITE_PAYPAL_RETURN_CONFIGURED', 'false')
+    const fetcher = vi.fn<typeof fetch>()
+    vi.stubGlobal('fetch', fetcher)
+    renderPaymentPage('/checkout', 'checkout')
+
+    expect(await screen.findByText(/No se iniciará un pago hasta confirmar/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Continuar a PayPal' })).toBeDisabled()
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
   it('no inicia una llamada de pago si el carrito está vacío', async () => {
     const fetcher = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', fetcher)
@@ -237,7 +249,7 @@ describe('checkout y retorno de pagos API', () => {
     expect(fetcher).not.toHaveBeenCalled()
   })
 
-  it('reconoce una cancelación explícita sin capturar y limpia el intento guardado', async () => {
+  it('reconoce una cancelación explícita sin capturar y conserva el intento para reintentar', async () => {
     saveAttempt()
     const fetcher = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', fetcher)
@@ -245,7 +257,7 @@ describe('checkout y retorno de pagos API', () => {
 
     expect(await screen.findByRole('heading', { name: 'Cancelaste la aprobación en PayPal' })).toBeVisible()
     expect(fetcher).not.toHaveBeenCalled()
-    expect(readPaymentAttempt(userId)).toEqual({ status: 'missing' })
+    expect(readPaymentAttempt(userId)).toMatchObject({ status: 'valid', attempt: { pagoId: 'pago-api-1' } })
   })
 
   it('cierra la sesión ante 401 durante la captura y conserva el intento', async () => {

@@ -32,7 +32,7 @@ export function createApiCatalogReader(): CatalogReader {
         const category = await categoriesApi.getCategoryById(id, options)
         if (!category) return null
         const mapped = mapApiCategory(category)
-        return mapped.activo ? mapped : null
+        return mapped.activo === false ? null : mapped
       } catch (reason) {
         if (reason instanceof ApiHttpError && reason.status === 404) return null
         throw reason
@@ -55,7 +55,7 @@ export function createApiCatalogReader(): CatalogReader {
         { activo: true },
         options?.signal,
       )
-      return categories.map(mapApiCategory).filter((category) => category.activo)
+      return categories.map(mapApiCategory)
     },
 
     async listProducts(options) {
