@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import type { Producto } from '../../../domain'
+import type { Categoria, Producto } from '../../../domain'
 import type { ProductInput } from '../../../services'
-import { paths } from '../../../app/router/paths'
 import { useAppServices } from '../../../app/services'
 import { formatCRC } from '../../../shared/utils/pricing'
 import {
@@ -24,7 +23,8 @@ import {
 import { useManagedCatalog } from '../hooks/useManagedCatalog'
 import { ProductForm } from '../components'
 import { setProductActive, updateProduct } from '../usecases/updateProduct'
-import { resolveCatalogDataMode } from '../../catalog/hooks/useCatalogReader'
+import { createProduct } from '../usecases/createProduct'
+import { resolveCatalogDataMode, useCatalogReader } from '../../catalog/hooks/useCatalogReader'
 import { createCatalogApi } from '../../../api/services/catalog'
 import { ApiHttpError } from '../../../api/http-client'
 import { clearApiAccessToken } from '../../../api/access-token-store'
@@ -35,6 +35,7 @@ const PAGE_SIZE = 8
 
 export interface ProductsPageProps {
   readonly supervision?: boolean
+  readonly initialCreateOpen?: boolean
 }
 
 function stockState(product: Producto): Exclude<StockFilter, 'todos'> {
@@ -81,8 +82,9 @@ function ProductImage({ product }: { readonly product: Producto }) {
   )
 }
 
-export function ProductsPage({ supervision = false }: ProductsPageProps) {
+export function ProductsPage({ initialCreateOpen = false, supervision = false }: ProductsPageProps) {
   const { catalog } = useAppServices()
+  const catalogReader = useCatalogReader()
   const { categories, error, loading, products, reload } = useManagedCatalog()
   const apiMode = resolveCatalogDataMode() === 'api'
   const navigate = useNavigate()
@@ -93,9 +95,41 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
   const [stock, setStock] = useState<StockFilter>('todos')
   const [pendingToggle, setPendingToggle] = useState<Producto | null>(null)
   const [editingProduct, setEditingProduct] = useState<Producto | null>(null)
+  const [creatingProduct, setCreatingProduct] = useState(initialCreateOpen)
+  const [createCategories, setCreateCategories] = useState<readonly Categoria[] | null>(null)
+  const [createCategoriesLoading, setCreateCategoriesLoading] = useState(false)
+  const [createCategoriesError, setCreateCategoriesError] = useState<string | null>(null)
+  const [categoryReloadKey, setCategoryReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (initialCreateOpen) {
+      navigate('/vendedor/productos', { replace: true })
+    }
+  }, [initialCreateOpen, navigate])
+
+  useEffect(() => {
+    if (!creatingProduct) return
+    const controller = new AbortController()
+    setCreateCategories(null)
+    setCreateCategoriesError(null)
+    setCreateCategoriesLoading(true)
+    void catalogReader.listCategories({ signal: controller.signal })
+      .then((nextCategories) => {
+        if (!controller.signal.aborted) setCreateCategories(nextCategories)
+      })
+      .catch((reason: unknown) => {
+        if (!controller.signal.aborted) {
+          setCreateCategoriesError(reason instanceof Error ? reason.message : 'No se pudieron cargar las categorías.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCreateCategoriesLoading(false)
+      })
+    return () => controller.abort()
+  }, [catalogReader, categoryReloadKey, creatingProduct])
 
   const filteredProducts = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('es')
@@ -234,6 +268,37 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
     }
   }
 
+  const handleCreateSubmit = async (input: ProductInput, images: readonly File[] = []) => {
+    try {
+      if (apiMode) {
+        const api = createCatalogApi()
+        const created = await api.createProduct({
+          categoriaId: input.categoriaId,
+          descripcion: input.descripcion.trim() || null,
+          existencias: input.existencias,
+          nombre: input.nombre,
+          precioPyme: input.precioPyme,
+          precioRegular: input.precioRegular,
+        })
+        if (!created?.id) throw new Error('La API no devolvió el identificador del producto creado.')
+        if (images.length > 0) {
+          try {
+            await api.uploadImages(created.id, images)
+          } catch {
+            throw new Error('El producto quedó creado, pero falló la carga de imágenes. Puedes abrirlo desde el listado e intentarlo nuevamente.')
+          }
+        }
+      } else {
+        await createProduct(catalog, input)
+      }
+      await reload()
+      setCreatingProduct(false)
+      setActionSuccess('El producto se creó correctamente.')
+    } catch (reason) {
+      throw new Error(mutationError(reason), { cause: reason })
+    }
+  }
+
   const missingManagedPrices = apiMode && editingProduct !== null &&
     (editingProduct.precioRegular === null || editingProduct.precioPyme === null)
 
@@ -246,7 +311,7 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
           </h1>
           <p>Catálogo compartido de NexoTech con precios regulares, PYME y existencias.</p>
         </div>
-        {!supervision && <Button onClick={() => navigate(paths.sellerProductCreate)}>Nuevo producto</Button>}
+        {!supervision && <Button onClick={() => { setActionError(null); setActionSuccess(null); setCreateCategories(null); setCreatingProduct(true) }}>Nuevo producto</Button>}
       </header>
 
         {!apiMode && (
@@ -351,6 +416,41 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
             productFieldsDisabled={missingManagedPrices}
             role="vendedor"
             submitLabel="Guardar cambios"
+            wizard
+          />
+        </Modal>
+      )}
+
+      {creatingProduct && (
+        <Modal
+          className="vendor-product-edit-modal"
+          description="Crea el producto por secciones antes de guardarlo en el catálogo."
+          onClose={() => setCreatingProduct(false)}
+          open
+          size="lg"
+          title="Nuevo producto"
+        >
+          {createCategoriesError && <Notification
+            message={createCategoriesError}
+            title="No se pudieron cargar las categorías"
+            variant="danger"
+            wide
+          />}
+          {!createCategoriesLoading && !createCategoriesError && createCategories?.length === 0 && <Notification
+            message="No hay categorías activas disponibles para asignar."
+            title="No hay categorías"
+            variant="warning"
+            wide
+          />}
+          {createCategoriesError && <Button onClick={() => setCategoryReloadKey((current) => current + 1)} type="button" variant="secondary">Reintentar carga de categorías</Button>}
+          <ProductForm
+            apiMode={apiMode}
+            categories={createCategories ?? categories}
+            categoriesLoading={createCategoriesLoading}
+            onCancel={() => setCreatingProduct(false)}
+            onSubmit={handleCreateSubmit}
+            role={undefined}
+            submitLabel="Crear producto"
             wizard
           />
         </Modal>

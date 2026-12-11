@@ -10,6 +10,7 @@ const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 export interface ProductFormProps {
   readonly apiMode?: boolean
   readonly categories: readonly Categoria[]
+  readonly categoriesLoading?: boolean
   readonly initialProduct?: Producto
   readonly onAdjustInventory?: (delta: number) => Promise<void>
   readonly onCancel: () => void
@@ -43,7 +44,7 @@ function ProductImageCard({ alt, onDelete, url }: ProductImageCardProps) {
   </div>
 }
 
-export function ProductForm({ apiMode = false, categories, initialProduct, onAdjustInventory, onCancel, onDeleteImage, onUploadImages, onSubmit, productFieldsDisabled = false, role, submitLabel, wizard = false }: ProductFormProps) {
+export function ProductForm({ apiMode = false, categories, categoriesLoading = false, initialProduct, onAdjustInventory, onCancel, onDeleteImage, onUploadImages, onSubmit, productFieldsDisabled = false, role, submitLabel, wizard = false }: ProductFormProps) {
   const [nombre, setNombre] = useState(initialProduct?.nombre ?? '')
   const [descripcion, setDescripcion] = useState(initialProduct?.descripcion ?? '')
   const [categoriaId, setCategoriaId] = useState(initialProduct?.categoriaId ?? '')
@@ -147,9 +148,23 @@ export function ProductForm({ apiMode = false, categories, initialProduct, onAdj
     }
   }
 
+  const handleNext = () => {
+    const parseNumber = (value: string) => value.trim() === '' ? Number.NaN : Number(value)
+    const input: ProductInput = { activo, categoriaId, descripcion, existencias: parseNumber(existencias), imagenUrl, nombre, precioPyme: parseNumber(precioPyme), precioRegular: parseNumber(precioRegular) }
+    const allErrors = validateProductInput(input, !apiMode)
+    const sectionErrors: ProductFormErrors = step === 0
+      ? Object.fromEntries(Object.entries(allErrors).filter(([key]) => ['nombre', 'categoriaId', 'descripcion'].includes(key)))
+      : step === 1
+        ? Object.fromEntries(Object.entries(allErrors).filter(([key]) => ['precioRegular', 'precioPyme', 'existencias'].includes(key)))
+        : {}
+    setErrors(sectionErrors)
+    if (Object.keys(sectionErrors).length > 0) return
+    setStep((current) => current + 1)
+  }
+
   const informationSection = <section className="vendor-panel"><h2>Información general</h2>
     <TextField error={errors.nombre} label="Nombre" onChange={(event) => setNombre(event.target.value)} required value={nombre} />
-    <Select error={errors.categoriaId} label="Categoría" onChange={(event) => setCategoriaId(event.target.value)} required value={categoriaId}><option value="">Selecciona una categoría</option>{categories.filter((category) => category.activo || category.id === categoriaId).map((category) => <option key={category.id} value={category.id}>{category.nombre}</option>)}</Select>
+    <Select disabled={!categoriesLoading && categories.length === 0} error={errors.categoriaId} label="Categoría" loading={categoriesLoading} onChange={(event) => setCategoriaId(event.target.value)} required value={categoriaId}><option value="">{categoriesLoading ? 'Cargando categorías…' : categories.length ? 'Selecciona una categoría' : 'No hay categorías activas disponibles'}</option>{categories.filter((category) => category.activo || category.id === categoriaId).map((category) => <option key={category.id} value={category.id}>{category.nombre}</option>)}</Select>
     <Textarea className="vendor-product-description" error={errors.descripcion} label="Descripción" onChange={(event) => setDescripcion(event.target.value)} required rows={2} value={descripcion} />
   </section>
 
@@ -177,7 +192,7 @@ export function ProductForm({ apiMode = false, categories, initialProduct, onAdj
   </section>
 
   if (wizard) return <form className="vendor-product-form vendor-product-form--wizard" noValidate onSubmit={handleSubmit}>
-    <ol aria-label="Pasos de edición" className="vendor-product-steps">
+    <ol aria-label="Pasos del producto" className="vendor-product-steps">
       {WIZARD_STEPS.map((label, index) => <li aria-current={index === step ? 'step' : undefined} className={index === step ? 'is-current' : index < step ? 'is-complete' : undefined} key={label}><span>{index + 1}</span>{label}</li>)}
     </ol>
     {submitError && <Notification variant="danger" message={submitError} />}
@@ -191,7 +206,7 @@ export function ProductForm({ apiMode = false, categories, initialProduct, onAdj
       <div>
         {step > 0 && <Button disabled={submitting} onClick={() => setStep((current) => current - 1)} type="button" variant="secondary">Atrás</Button>}
         {step < WIZARD_STEPS.length - 1
-          ? <Button disabled={submitting} onClick={() => setStep((current) => current + 1)} type="button">Siguiente</Button>
+          ? <Button disabled={submitting} onClick={handleNext} type="button">Siguiente</Button>
           : <Button disabled={productFieldsDisabled} loading={submitting} type="submit">{submitLabel}</Button>}
       </div>
     </div>

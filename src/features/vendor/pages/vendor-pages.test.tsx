@@ -27,13 +27,17 @@ describe('gestión de catálogo del Vendedor', () => {
     const user = userEvent.setup()
     const { router } = renderTestApp('/vendedor/productos/nuevo', 'seller')
 
-    await screen.findByRole('heading', { name: 'Nuevo producto' })
+    await screen.findByRole('dialog')
+    expect(screen.getByRole('heading', { name: 'Nuevo producto' })).toBeVisible()
     await user.type(screen.getByLabelText('Nombre*'), 'Base USB-C Demo')
     await user.selectOptions(screen.getByLabelText('Categoría*'), 'demo-categoria-accesorios-oficina')
     await user.type(screen.getByLabelText('Descripción*'), 'Base creada desde la gestión demostrativa.')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     await user.type(screen.getByLabelText('Precio regular (₡)*'), '25000')
     await user.type(screen.getByLabelText('Precio PYME (₡)*'), '22500')
     await user.type(screen.getByLabelText('Existencias*'), '8')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     await user.type(screen.getByLabelText('URL o recurso local*'), '/images/demo/base-usb.webp')
     await user.click(screen.getByRole('button', { name: 'Crear producto' }))
 
@@ -74,6 +78,19 @@ describe('gestión de catálogo del Vendedor', () => {
     expect(screen.getByRole('heading', { name: 'Visibilidad y catálogo' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Atrás' }))
     expect(screen.getByRole('heading', { name: 'Estructura de precios' })).toBeVisible()
+  })
+
+  it('abre la creación de productos en el mismo listado mediante un modal por pasos', async () => {
+    const user = userEvent.setup()
+    const { router } = renderTestApp('/vendedor/productos', 'seller')
+
+    await screen.findByText('Teclado mecánico inalámbrico')
+    await user.click(screen.getByRole('button', { name: 'Nuevo producto' }))
+
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Nuevo producto' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Información general' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/vendedor/productos')
   })
 
   it('mantiene la supervisión administrativa en modo lectura', async () => {
@@ -161,7 +178,8 @@ describe('gestión de catálogo del Vendedor', () => {
     expect(screen.getByRole('img', { name: 'Imagen actual' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Retirar' })).toBeVisible()
 
-    await router.navigate('/vendedor/productos/nuevo')
+    await router.navigate('/vendedor/productos')
+    await user.click(screen.getByRole('button', { name: 'Nuevo producto' }))
     expect(await screen.findByRole('heading', { name: 'Nuevo producto' })).toBeVisible()
     expect(screen.getByLabelText('Nombre*')).toBeVisible()
   })

@@ -142,7 +142,7 @@ const sellerRoutes: RouteObject = {
     },
     {
       path: routePatterns.sellerProductCreate,
-      element: <EditProductPage mode="create" />,
+      element: <ProductsPage initialCreateOpen />,
     },
     {
       path: routePatterns.sellerProductEdit,
