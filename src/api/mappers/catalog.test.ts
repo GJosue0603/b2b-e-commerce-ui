@@ -74,9 +74,9 @@ describe('mapeadores del catálogo API', () => {
     expect(result).not.toHaveProperty('modificadoPor')
   })
 
-  it('usa un placeholder seguro cuando el producto no contiene imágenes', () => {
+  it('no usa el favicon de la aplicación como si fuera una imagen del producto', () => {
     const result = mapApiProduct({ ...product, imagenes: [] })
-    expect(result.imagenUrl).toBe('/favicon.svg')
+    expect(result.imagenUrl).toBe('')
   })
 
   it('representa categoriaId vacío cuando el backend devuelve categoria nula', () => {

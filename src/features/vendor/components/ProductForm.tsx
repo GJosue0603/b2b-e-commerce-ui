@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { Categoria, Producto, RolUsuario } from '../../../domain'
 import type { ProductInput } from '../../../services'
 import { Button, Notification, Select, Textarea, TextField } from '../../../shared/ui'
@@ -60,15 +60,24 @@ export function ProductForm({ apiMode = false, categories, categoriesLoading = f
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [step, setStep] = useState(0)
+  const imageInputRef = useRef<HTMLInputElement>(null)
 
   const previews = useMemo(() => files.map((file) => ({ file, url: URL.createObjectURL(file) })), [files])
   useEffect(() => () => previews.forEach(({ url }) => URL.revokeObjectURL(url)), [previews])
 
   const selectImages = (event: ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(event.target.files ?? [])
-    if (currentImages.length + selected.length > 6) return setSubmitError('Un producto admite como máximo 6 imágenes en total.')
+    if (currentImages.length + selected.length > 6) {
+      event.target.value = ''
+      setSubmitError('Un producto admite como máximo 6 imágenes en total.')
+      return
+    }
     const invalid = selected.find((file) => !ALLOWED_IMAGE_TYPES.has(file.type) || file.size > MAX_IMAGE_BYTES)
-    if (invalid) return setSubmitError(`“${invalid.name}” debe ser JPEG, PNG o WebP y pesar como máximo 5 MiB.`)
+    if (invalid) {
+      event.target.value = ''
+      setSubmitError(`“${invalid.name}” debe ser JPEG, PNG o WebP y pesar como máximo 5 MiB.`)
+      return
+    }
     setSubmitError(null)
     setFiles(selected)
   }
@@ -125,6 +134,13 @@ export function ProductForm({ apiMode = false, categories, categoriesLoading = f
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    // Enter inside an earlier step can submit a form even without a visible submit button.
+    // Only the final step is allowed to create or save the product.
+    if (wizard && step !== WIZARD_STEPS.length - 1) return
+    if (apiMode && !initialProduct && files.length === 0) {
+      setSubmitError('Selecciona al menos una imagen antes de crear el producto.')
+      return
+    }
     const parseNumber = (value: string) => value.trim() === '' ? Number.NaN : Number(value)
     const input: ProductInput = { activo, categoriaId, descripcion, existencias: parseNumber(existencias), imagenUrl, nombre, precioPyme: parseNumber(precioPyme), precioRegular: parseNumber(precioRegular) }
     const nextErrors = validateProductInput(input, !apiMode)
@@ -132,7 +148,8 @@ export function ProductForm({ apiMode = false, categories, categoriesLoading = f
     if (Object.keys(nextErrors).length > 0) {
       if (wizard) {
         if (nextErrors.nombre || nextErrors.categoriaId || nextErrors.descripcion) setStep(0)
-        else if (nextErrors.precioRegular || nextErrors.precioPyme || nextErrors.existencias) setStep(1)
+        else if (nextErrors.precioRegular || nextErrors.precioPyme) setStep(1)
+        else if (nextErrors.existencias) setStep(initialProduct ? 1 : 2)
         else if (nextErrors.imagenUrl) setStep(3)
       }
       return
@@ -157,7 +174,9 @@ export function ProductForm({ apiMode = false, categories, categoriesLoading = f
       : step === 1
         ? productFieldsDisabled
           ? {}
-          : Object.fromEntries(Object.entries(allErrors).filter(([key]) => ['precioRegular', 'precioPyme', 'existencias'].includes(key)))
+          : Object.fromEntries(Object.entries(allErrors).filter(([key]) => ['precioRegular', 'precioPyme'].includes(key)))
+        : step === 2 && !initialProduct
+          ? Object.fromEntries(Object.entries(allErrors).filter(([key]) => key === 'existencias'))
         : {}
     setErrors(sectionErrors)
     if (Object.keys(sectionErrors).length > 0) return
@@ -166,18 +185,19 @@ export function ProductForm({ apiMode = false, categories, categoriesLoading = f
 
   const informationSection = <section className="vendor-panel"><h2>Información general</h2>
     <TextField error={errors.nombre} label="Nombre" onChange={(event) => setNombre(event.target.value)} required value={nombre} />
-    <Select disabled={!categoriesLoading && categories.length === 0} error={errors.categoriaId} label="Categoría" loading={categoriesLoading} onChange={(event) => setCategoriaId(event.target.value)} required value={categoriaId}><option value="">{categoriesLoading ? 'Cargando categorías…' : categories.length ? 'Selecciona una categoría' : 'No hay categorías activas disponibles'}</option>{categories.filter((category) => category.activo !== false || category.id === categoriaId).map((category) => <option key={category.id} value={category.id}>{category.nombre}</option>)}</Select>
+    <Select disabled={!categoriesLoading && categories.filter((category) => category.activo !== false).length === 0} error={errors.categoriaId} label="Categoría" loading={categoriesLoading} onChange={(event) => setCategoriaId(event.target.value)} required value={categoriaId}><option value="">{categoriesLoading ? 'Cargando categorías…' : categories.some((category) => category.activo !== false) ? 'Selecciona una categoría' : 'No hay categorías activas disponibles'}</option>{categories.filter((category) => category.activo !== false).map((category) => <option key={category.id} value={category.id}>{category.nombre}</option>)}</Select>
     <Textarea className="vendor-product-description" error={errors.descripcion} label="Descripción" onChange={(event) => setDescripcion(event.target.value)} required rows={2} value={descripcion} />
   </section>
 
   const pricesSection = <section className="vendor-panel"><h2>Estructura de precios</h2><div className="vendor-form-grid">
     <TextField disabled={productFieldsDisabled} error={errors.precioRegular} label="Precio regular (₡)" min="0.01" onChange={(event) => setPrecioRegular(event.target.value)} required step="0.01" type="number" value={precioRegular} />
     <TextField disabled={productFieldsDisabled} error={errors.precioPyme} label="Precio PYME (₡)" min="0.01" onChange={(event) => setPrecioPyme(event.target.value)} required step="0.01" type="number" value={precioPyme} />
-    {(!apiMode || !initialProduct) && <TextField error={errors.existencias} label="Existencias" min="0" onChange={(event) => setExistencias(event.target.value)} required step="1" type="number" value={existencias} />}
   </div></section>
 
   const inventorySection = apiMode && initialProduct && onAdjustInventory
     ? <section className="vendor-panel"><h2>Ajuste de inventario</h2><p className="vendor-help">Ingresa un delta: positivo para aumentar y negativo para disminuir. No es la existencia final. Este ajuste se aplica al presionar el botón.</p><TextField label="Delta de existencias" onChange={(event) => setInventoryDelta(event.target.value)} step="1" type="number" value={inventoryDelta} /><Button disabled={submitting} onClick={() => void handleAdjustment()} type="button" variant="secondary">Aplicar ajuste</Button></section>
+    : !initialProduct
+      ? <section className="vendor-panel"><h2>Existencias iniciales</h2><p className="vendor-help">Indica cuántas unidades estarán disponibles al crear el producto.</p><TextField disabled={productFieldsDisabled} error={errors.existencias} label="Existencias iniciales" min="0" onChange={(event) => setExistencias(event.target.value)} required step="1" type="number" value={existencias} /></section>
     : !apiMode
       ? <section className="vendor-panel"><h2>Visibilidad y catálogo</h2><label className="vendor-checkbox"><input checked={activo} onChange={(event) => setActivo(event.target.checked)} type="checkbox" />Producto activo en catálogo</label></section>
       : <section className="vendor-panel"><h2>Inventario</h2><p className="vendor-help">Las existencias iniciales se configuraron en el paso de precios.</p></section>
@@ -185,7 +205,7 @@ export function ProductForm({ apiMode = false, categories, categoriesLoading = f
   const imagesSection = <section className="vendor-panel"><div className="vendor-product-images__header"><h2>Imágenes del producto</h2>
     {productFieldsDisabled && onUploadImages && <Button className="vendor-image-upload-action" disabled={submitting || files.length === 0} onClick={() => void handleImageUpload()} size="sm" type="button" variant="secondary">Subir imágenes seleccionadas</Button>}
   </div>
-    {apiMode ? <><label className="vendor-image-picker">Seleccionar JPEG, PNG o WebP<input accept="image/jpeg,image/png,image/webp" multiple onChange={selectImages} type="file" /></label><p className="vendor-help">Máximo 5 MiB por archivo y 6 imágenes en total.</p></> : <><TextField error={errors.imagenUrl} label="URL o recurso local" onChange={(event) => setImagenUrl(event.target.value)} required value={imagenUrl} /><label className="vendor-image-picker">Seleccionar imagen local<input accept="image/*" onChange={readDemoImage} type="file" /></label></>}
+    {apiMode ? <><p className="vendor-help">Selecciona al menos una imagen para habilitar la creación. Después de elegirla, confirma con “Crear producto”.</p><Button onClick={() => imageInputRef.current?.click()} type="button" variant="secondary">Seleccionar imágenes</Button><input accept="image/jpeg,image/png,image/webp" aria-label="Archivos de imagen del producto" className="sr-only" multiple onChange={selectImages} ref={imageInputRef} type="file" /><p className="vendor-help">Máximo 5 MiB por archivo y 6 imágenes en total. {files.length > 0 ? `${files.length} seleccionada(s): ${files.map((file) => file.name).join(', ')}` : 'Aún no has seleccionado archivos.'}</p></> : <><TextField error={errors.imagenUrl} label="URL o recurso local" onChange={(event) => setImagenUrl(event.target.value)} required value={imagenUrl} /><label className="vendor-image-picker">Seleccionar imagen local<input accept="image/*" onChange={readDemoImage} type="file" /></label></>}
     {(currentImages.length > 0 || previews.length > 0 || (!apiMode && imagenUrl)) && <div className="vendor-product-image-gallery">
       {currentImages.map((image) => <ProductImageCard alt="Imagen actual" key={image.id ?? image.url} onDelete={image.id && onDeleteImage ? () => void handleDeleteImage(image.id!) : undefined} url={image.url} />)}
       {previews.map(({ file, url }) => <ProductImageCard alt={`Previsualización de ${file.name}`} key={url} url={url} />)}
@@ -209,7 +229,7 @@ export function ProductForm({ apiMode = false, categories, categoriesLoading = f
         {step > 0 && <Button disabled={submitting} onClick={() => setStep((current) => current - 1)} type="button" variant="secondary">Atrás</Button>}
         {step < WIZARD_STEPS.length - 1
           ? <Button disabled={submitting} onClick={handleNext} type="button">Siguiente</Button>
-          : <Button disabled={productFieldsDisabled} loading={submitting} type="submit">{submitLabel}</Button>}
+          : <Button disabled={productFieldsDisabled || (apiMode && !initialProduct && files.length === 0)} loading={submitting} type="submit">{submitLabel}</Button>}
       </div>
     </div>
   </form>

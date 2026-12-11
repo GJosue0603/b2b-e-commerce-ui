@@ -44,7 +44,8 @@ export function ProductCard({
   pricingReferenceDate,
   product,
 }: ProductCardProps) {
-  const [imageUnavailable, setImageUnavailable] = useState(false)
+  const [unavailableImageSrc, setUnavailableImageSrc] = useState<string | null>(null)
+  const imageUnavailable = !image.src || unavailableImageSrc === image.src
   const available = product.disponible ?? (product.existencias ?? 0) > 0
 
   return (
@@ -52,17 +53,13 @@ export function ProductCard({
       <div className="product-card__media">
         {!imageUnavailable && (
           <img
-            alt={image.alt}
-            onError={() => setImageUnavailable(true)}
+            alt=""
+            onError={() => setUnavailableImageSrc(image.src)}
             src={image.src}
           />
         )}
-        {imageUnavailable && (
-          <span aria-hidden="true" className="product-card__fallback">
-            {product.nombre.slice(0, 1)}
-          </span>
-        )}
-        <StockBadge available={available} quantity={product.existencias} />
+        {imageUnavailable && <span aria-hidden="true" className="product-card__fallback"><svg fill="none" viewBox="0 0 64 64"><path d="m9 21 23-12 23 12v23L32 56 9 44V21Z" /><path d="m9 21 23 12 23-12M32 33v23M21 15l23 12" /></svg></span>}
+        <StockBadge available={available} quantity={product.existenciasExactas === false ? null : product.existencias} />
       </div>
       <div className="product-card__body">
         {categoryName && <span>{categoryName}</span>}

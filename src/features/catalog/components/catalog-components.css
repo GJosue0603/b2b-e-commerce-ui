@@ -38,9 +38,19 @@
 }
 
 .product-card__fallback {
+  display: grid;
+  width: clamp(4rem, 10vw, 6rem);
+  aspect-ratio: 1;
+  place-items: center;
   color: color-mix(in srgb, var(--color-primary) 45%, var(--color-surface));
-  font-size: clamp(4rem, 10vw, 7rem);
-  font-weight: 800;
+}
+
+.product-card__fallback svg {
+  width: 100%;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
 }
 
 .product-card__body {

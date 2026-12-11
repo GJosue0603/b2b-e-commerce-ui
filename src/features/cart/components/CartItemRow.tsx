@@ -42,14 +42,18 @@ export function CartItemRow({
   const subtotal =
     serverItem?.subtotal ??
     (unitPrice === undefined ? undefined : unitPrice * item.cantidad)
-  const maximumQuantity = product?.existencias ?? item.cantidad
+  const maximumQuantity = !product
+    ? item.cantidad
+    : product.existenciasExactas === false
+      ? product.disponible && serverItem?.disponible !== false ? 99 : item.cantidad
+      : product.existencias
 
   const handleUpdateQuantity = async (quantity: number) => {
     setMutationError(undefined)
     const result = await onUpdateQuantity(
       item.productoId,
       quantity,
-      product?.existencias ?? 0,
+      maximumQuantity,
     )
     if (!result.ok) setMutationError(result.message)
   }

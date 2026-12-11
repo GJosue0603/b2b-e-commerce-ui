@@ -61,7 +61,7 @@ export function mapApiProduct(product: ApiProduct): Producto {
     existencias,
     existenciasExactas,
     disponible,
-    imagenUrl: product.imagenes?.[0]?.url ?? '/favicon.svg',
+    imagenUrl: product.imagenes?.[0]?.url ?? '',
     imagenes: product.imagenes ?? [],
     activo: true,
     fechaCreacion: null,

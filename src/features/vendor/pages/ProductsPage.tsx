@@ -100,6 +100,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
   const [createCategoriesLoading, setCreateCategoriesLoading] = useState(initialCreateOpen)
   const [createCategoriesError, setCreateCategoriesError] = useState<string | null>(null)
   const [categoryReloadKey, setCategoryReloadKey] = useState(0)
+  const [pendingImageProductId, setPendingImageProductId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
@@ -238,6 +239,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
       : status === 403 ? 'No tienes permisos para gestionar productos.'
         : status === 404 ? 'El producto ya no existe.'
           : status === 409 ? 'La operación entra en conflicto con el estado actual del catálogo.'
+            : status === 413 ? 'Las imágenes superan el tamaño máximo permitido por el servidor.'
             : status === 400 && reason instanceof Error ? reason.message
               : reason instanceof Error ? reason.message : 'No fue posible completar la operación.'
   }
@@ -269,22 +271,34 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
 
   const handleCreateSubmit = async (input: ProductInput, images: readonly File[] = []) => {
     try {
+      if (!createCategories?.some((category) => category.id === input.categoriaId && category.activo !== false)) {
+        throw new Error('Selecciona una categoría activa válida antes de crear el producto.')
+      }
       if (apiMode) {
         const api = createCatalogApi()
-        const created = await api.createProduct({
-          categoriaId: input.categoriaId,
-          descripcion: input.descripcion.trim() || null,
-          existencias: input.existencias,
-          nombre: input.nombre,
-          precioPyme: input.precioPyme,
-          precioRegular: input.precioRegular,
-        })
-        if (!created?.id) throw new Error('La API no devolvió el identificador del producto creado.')
+        if (pendingImageProductId && images.length === 0) {
+          throw new Error('El producto ya existe. Selecciona las imágenes pendientes para reintentar su carga.')
+        }
+        let productId = pendingImageProductId
+        if (!productId) {
+          const created = await api.createProduct({
+            categoriaId: input.categoriaId,
+            descripcion: input.descripcion.trim() || null,
+            existencias: input.existencias,
+            nombre: input.nombre,
+            precioPyme: input.precioPyme,
+            precioRegular: input.precioRegular,
+          })
+          if (!created?.id) throw new Error('La API no devolvió el identificador del producto creado.')
+          productId = created.id
+        }
         if (images.length > 0) {
           try {
-            await api.uploadImages(created.id, images)
+            await api.uploadImages(productId, images)
+            setPendingImageProductId(null)
           } catch {
-            throw new Error('El producto quedó creado, pero falló la carga de imágenes. Puedes abrirlo desde el listado e intentarlo nuevamente.')
+            setPendingImageProductId(productId)
+            throw new Error('El producto se creó, pero las imágenes quedaron pendientes. Vuelve a seleccionarlas y reintenta; no se creará otro producto.')
           }
         }
       } else {
@@ -310,7 +324,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
           </h1>
           <p>Catálogo compartido de NexoTech con precios regulares, PYME y existencias.</p>
         </div>
-        {!supervision && <Button onClick={() => { setActionError(null); setActionSuccess(null); setCreateCategories(null); setCreateCategoriesError(null); setCreateCategoriesLoading(true); setCreatingProduct(true) }}>Nuevo producto</Button>}
+        <Button onClick={() => { setActionError(null); setActionSuccess(null); setCreateCategories(null); setCreateCategoriesError(null); setCreateCategoriesLoading(true); setCreatingProduct(true) }}>Nuevo producto</Button>
       </header>
 
         {!apiMode && (
@@ -439,10 +453,11 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
           {createCategoriesError && <Button onClick={() => { setCreateCategoriesError(null); setCreateCategoriesLoading(true); setCategoryReloadKey((current) => current + 1) }} type="button" variant="secondary">Reintentar carga de categorías</Button>}
           <ProductForm
             apiMode={apiMode}
-            categories={createCategories ?? categories}
+            categories={createCategories ?? []}
             categoriesLoading={createCategoriesLoading}
             onCancel={() => setCreatingProduct(false)}
             onSubmit={handleCreateSubmit}
+            productFieldsDisabled={createCategoriesLoading || Boolean(createCategoriesError) || !createCategories?.some((category) => category.activo !== false)}
             role={undefined}
             submitLabel="Crear producto"
             wizard
