@@ -38,9 +38,9 @@
 
 .account-page__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.38fr);
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   gap: var(--space-3);
-  align-items: start;
+  align-items: stretch;
 }
 
 .account-card {
@@ -54,6 +54,21 @@
 
 .account-card h2 {
   margin: 0;
+}
+
+.account-page__layout > .account-card[aria-labelledby='profile-title'] {
+  gap: var(--space-1);
+}
+
+.profile-form__section {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.profile-form__section h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
 }
 
 .account-card--pyme {
@@ -74,11 +89,15 @@
 
 .account-page__aside {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
+  align-content: start;
 }
 
 .account-card--security {
   grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1);
+  padding: var(--space-2);
 }
 
 .account-card--security > span {
@@ -102,17 +121,29 @@
 
 .profile-form__row {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.profile-form__contact-row {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
 .profile-form .ui-button {
-  justify-self: start;
+  justify-self: end;
+}
+
+@media (max-width: 64rem) {
+  .account-page__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 48rem) {
-  .account-page__header,
-  .account-page__layout {
+  .account-page__header {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
@@ -122,6 +153,11 @@
   }
 
   .profile-form__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profile-form__contact-row,
+  .account-page__aside {
     grid-template-columns: minmax(0, 1fr);
   }
 

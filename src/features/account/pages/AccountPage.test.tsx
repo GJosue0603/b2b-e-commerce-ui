@@ -30,4 +30,17 @@ describe('AccountPage', () => {
       screen.queryByRole('navigation', { name: 'Secciones de mi cuenta' }),
     ).toBeNull()
   })
+
+  it('organiza el perfil en datos personales y de contacto', async () => {
+    renderTestApp('/mi-cuenta', 'buyer-regular')
+
+    expect(await screen.findByRole('heading', { name: 'Datos personales' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Datos de contacto' })).toBeVisible()
+    expect(screen.getByLabelText(/Nombre/).closest('.ui-field')?.parentElement).toBe(
+      screen.getByLabelText(/Primer apellido/).closest('.ui-field')?.parentElement,
+    )
+    expect(screen.getByLabelText(/Correo electrónico/).closest('.ui-field')?.parentElement).toBe(
+      screen.getByLabelText(/Teléfono/).closest('.ui-field')?.parentElement,
+    )
+  })
 })
