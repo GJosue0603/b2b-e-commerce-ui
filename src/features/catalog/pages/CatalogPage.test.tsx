@@ -110,5 +110,13 @@ describe('CatalogPage', () => {
     expect(
       screen.getByRole('link', { name: 'Carrito, 1 producto' }),
     ).toBeVisible()
+
+    const quantityButton = screen.getByRole('button', {
+      name: /Aumentar cantidad de/,
+    })
+    await user.click(quantityButton)
+    expect(
+      screen.getByRole('link', { name: 'Carrito, 2 productos' }),
+    ).toBeVisible()
   })
 })

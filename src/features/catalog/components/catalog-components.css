@@ -179,6 +179,40 @@
   font-size: 0.8125rem;
 }
 
+.product-card__quantity {
+  display: grid;
+  min-width: 0;
+  min-height: 2.5rem;
+  grid-template-columns: minmax(1.75rem, 1fr) minmax(1.5rem, auto) minmax(1.75rem, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.product-card__quantity button {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.product-card__quantity button:disabled {
+  color: color-mix(in srgb, var(--color-text) 35%, transparent);
+}
+
+.product-card__quantity output {
+  display: grid;
+  min-width: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-inline: 1px solid var(--color-border);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
 @media (max-width: 360px) {
   .product-card__actions {
     grid-template-columns: 1fr;

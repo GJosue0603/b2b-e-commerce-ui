@@ -56,16 +56,23 @@ export function DemoHomePage() {
 
 export function DemoCatalogPage() {
   const { state } = useDemoSession()
-  const { addItem } = useCart()
+  const { addItem, items, updateQuantity } = useCart()
   const canUseConfiguredCart = areIntegrationModesAligned()
 
   return (
     <CatalogPage
       accreditation={getDemoAccreditation(state)}
+      cartItems={items}
       onAddToCart={
         canUseConfiguredCart
           ? (product, quantity) =>
               addItem(product.id, quantity, product.existencias)
+          : undefined
+      }
+      onUpdateCartQuantity={
+        canUseConfiguredCart
+          ? (product, quantity) =>
+              updateQuantity(product.id, quantity, product.existencias)
           : undefined
       }
     />

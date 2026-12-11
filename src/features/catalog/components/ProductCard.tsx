@@ -31,8 +31,11 @@ export interface ProductCardProps {
   readonly cta: ProductCardCta
   readonly detailPath?: string
   readonly image: ProductCardImage
+  readonly onQuantityChange?: (quantity: number) => void
   readonly pricingReferenceDate?: Date
   readonly product: Producto
+  readonly quantity?: number
+  readonly quantityPending?: boolean
 }
 
 export function ProductCard({
@@ -41,8 +44,11 @@ export function ProductCard({
   cta,
   detailPath,
   image,
+  onQuantityChange,
   pricingReferenceDate,
   product,
+  quantity,
+  quantityPending = false,
 }: ProductCardProps) {
   const [unavailableImageSrc, setUnavailableImageSrc] = useState<string | null>(null)
   const imageUnavailable = !image.src || unavailableImageSrc === image.src
@@ -88,7 +94,27 @@ export function ProductCard({
               <span>{cta.kind === 'detail' ? cta.label : 'Ver'}</span>
             </Link>
           )}
-          {cta.kind === 'add-to-cart' && (
+          {quantity && quantity > 0 && onQuantityChange ? (
+            <div aria-label={`Cantidad de ${product.nombre} en el carrito`} className="product-card__quantity">
+              <button
+                aria-label={`Disminuir cantidad de ${product.nombre}`}
+                disabled={quantityPending || quantity <= 1}
+                onClick={() => onQuantityChange(quantity - 1)}
+                type="button"
+              >
+                −
+              </button>
+              <output aria-label={`Cantidad: ${quantity}`}>{quantity}</output>
+              <button
+                aria-label={`Aumentar cantidad de ${product.nombre}`}
+                disabled={quantityPending || (product.existenciasExactas !== false && quantity >= product.existencias)}
+                onClick={() => onQuantityChange(quantity + 1)}
+                type="button"
+              >
+                +
+              </button>
+            </div>
+          ) : cta.kind === 'add-to-cart' ? (
             <Button
               className="product-card__action product-card__action--add"
               disabled={!available || cta.disabled}
@@ -97,7 +123,7 @@ export function ProductCard({
             >
               {cta.label}
             </Button>
-          )}
+          ) : null}
         </div>
       </div>
     </article>
