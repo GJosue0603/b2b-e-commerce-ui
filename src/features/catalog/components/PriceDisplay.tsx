@@ -11,6 +11,7 @@ export interface PriceDisplayProps {
   readonly pymePrice: MontoColones | null
   readonly referenceDate?: Date
   readonly regularPrice: MontoColones | null
+  readonly showPerUnitLabel?: boolean
 }
 
 export function PriceDisplay({
@@ -19,9 +20,10 @@ export function PriceDisplay({
   pymePrice,
   referenceDate,
   regularPrice,
+  showPerUnitLabel = false,
 }: PriceDisplayProps) {
   if (applicablePrice !== undefined) {
-    return <div className="price-display"><span>Precio aplicable</span><strong>{formatCRC(applicablePrice)}</strong></div>
+    return <div className="price-display"><span>{showPerUnitLabel ? 'Precio aplicable por unidad' : 'Precio aplicable'}</span><strong>{formatCRC(applicablePrice)}</strong></div>
   }
   if (regularPrice === null || pymePrice === null) return null
   const showPymePrice = isAccreditationValid(accreditation, referenceDate)
@@ -29,7 +31,7 @@ export function PriceDisplay({
   if (!showPymePrice) {
     return (
       <div className="price-display">
-        <span>Precio</span>
+        <span>{showPerUnitLabel ? 'Precio por unidad' : 'Precio'}</span>
         <strong>{formatCRC(regularPrice)}</strong>
       </div>
     )
@@ -38,11 +40,11 @@ export function PriceDisplay({
   return (
     <div className="price-display price-display--pyme">
       <div className="price-display__regular">
-        <span>Precio regular</span>
+        <span>{showPerUnitLabel ? 'Precio regular por unidad' : 'Precio regular'}</span>
         <s>{formatCRC(regularPrice)}</s>
       </div>
       <div className="price-display__pyme">
-        <span>Precio PYME</span>
+        <span>{showPerUnitLabel ? 'Precio PYME por unidad' : 'Precio PYME'}</span>
         <strong>{formatCRC(pymePrice)}</strong>
       </div>
     </div>

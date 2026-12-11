@@ -85,14 +85,6 @@ export function ProductDetailPage({
 
   return (
     <div className="container product-detail-page">
-      <nav aria-label="Migas de pan" className="product-breadcrumb">
-        <Link to={routePatterns.home}>Inicio</Link>
-        <span aria-hidden="true">/</span>
-        <Link to={routePatterns.catalog}>Catálogo</Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page">{product.nombre}</span>
-      </nav>
-
       <div className="product-detail">
         <ProductGallery
           images={(product.imagenes?.length ? product.imagenes : [{ id: null, url: product.imagenUrl }]).map((image) => ({ alt: product.nombre, src: image.url }))}
@@ -100,28 +92,21 @@ export function ProductDetailPage({
         />
 
         <section className="product-detail__information">
-          {category && <span className="product-detail__category">{category.nombre}</span>}
-          <h1>{product.nombre}</h1>
-          <StockBadge available={available} quantity={product.existencias} />
-          <PriceDisplay
-            accreditation={accreditation}
-            applicablePrice={product.precioAplicable}
-            pymePrice={product.precioPyme}
-            regularPrice={product.precioRegular}
-          />
-          <dl className="product-detail__metadata">
-            <div>
-              <dt>Disponibilidad</dt>
-              <dd>
-                {product.existenciasExactas === false ? (available ? 'Disponible' : 'Sin existencias') : product.existencias > 0 ? `${product.existencias} unidades` : 'Sin existencias'}
-              </dd>
-            </div>
-            <div>
-              <dt>Categoría</dt>
-              <dd>{category?.nombre ?? 'Sin categoría'}</dd>
-            </div>
-          </dl>
-          <div className="product-detail__purchase">
+          <div className="product-detail__topline">
+            {category ? <span className="product-detail__category">{category.nombre}</span> : <span />}
+            <StockBadge available={available} quantity={product.existenciasExactas === false ? null : product.existencias} />
+          </div>
+          <h1 title={product.nombre}>{product.nombre}</h1>
+          <div className="product-detail__price-stock">
+            <PriceDisplay
+              accreditation={accreditation}
+              applicablePrice={product.precioAplicable}
+              pymePrice={product.precioPyme}
+              regularPrice={product.precioRegular}
+              showPerUnitLabel
+            />
+          </div>
+          <div className={`product-detail__purchase${product.existenciasExactas === false ? ' product-detail__purchase--unknown-stock' : ''}`}>
             <QuantitySelector
               disabled={!available}
               max={maximumQuantity}
@@ -157,15 +142,21 @@ export function ProductDetailPage({
       <section className="product-specifications" aria-labelledby="specifications-title">
         <header>
           <div>
-            <h2 id="specifications-title">Información del producto</h2>
+            <span>Información del catálogo</span>
+            <h2 id="specifications-title">Descripción y detalles</h2>
           </div>
-          <small>Información del catálogo NexoTech</small>
+          <small>Información del producto</small>
         </header>
-          <dl>
-            <div><dt>Descripción</dt><dd>{product.descripcion}</dd></div>
-            <div><dt>Disponibilidad</dt><dd>{product.existenciasExactas === false ? (available ? 'Disponible' : 'Sin existencias') : `${product.existencias} unidades en inventario`}</dd></div>
-            <div><dt>Categoría</dt><dd>{category?.nombre ?? 'Sin categoría'}</dd></div>
-          </dl>
+        <div className="product-specifications__table-wrap">
+          <table>
+            <caption className="sr-only">Descripción y detalles del producto {product.nombre}</caption>
+            <tbody>
+              <tr><th scope="row">Descripción</th><td>{product.descripcion}</td></tr>
+              <tr><th scope="row">Disponibilidad</th><td>{product.existenciasExactas === false ? (available ? 'Disponible' : 'Sin existencias') : `${product.existencias} unidades en inventario`}</td></tr>
+              <tr><th scope="row">Categoría</th><td>{category?.nombre ?? 'Sin categoría'}</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   )
@@ -175,8 +166,8 @@ function ProductDetailSkeleton() {
   return (
     <div aria-label="Cargando detalle del producto" className="container product-detail-page">
       <div className="product-detail">
-        <Skeleton height="30rem" />
         <Skeleton height="22rem" />
+        <Skeleton height="20rem" />
       </div>
     </div>
   )

@@ -1,32 +1,13 @@
 .product-detail-page {
   display: grid;
-  gap: var(--space-3);
-  padding-block: var(--space-3) var(--space-4);
-}
-
-.product-breadcrumb {
-  display: flex;
-  overflow: hidden;
-  gap: var(--space-1);
-  align-items: center;
-  color: color-mix(in srgb, var(--color-text) 62%, transparent);
-  font-size: 0.8125rem;
-  white-space: nowrap;
-}
-
-.product-breadcrumb a {
-  text-decoration: none;
-}
-
-.product-breadcrumb [aria-current='page'] {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  gap: var(--space-2);
+  padding-block: var(--space-2) var(--space-3);
 }
 
 .product-detail {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(20rem, 0.9fr);
-  gap: clamp(var(--space-3), 6vw, 5rem);
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(var(--space-2), 3vw, 2rem);
   align-items: start;
 }
 
@@ -38,7 +19,7 @@
 .product-gallery__main {
   display: grid;
   overflow: hidden;
-  aspect-ratio: 4 / 3;
+  height: clamp(17rem, 42vh, 27rem);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: linear-gradient(
@@ -84,7 +65,7 @@
 }
 
 .product-gallery--empty {
-  min-height: 24rem;
+  min-height: 17rem;
   align-content: center;
   justify-items: center;
   border: 1px solid var(--color-border);
@@ -94,27 +75,49 @@
 
 .product-gallery--empty > span {
   color: var(--color-primary);
-  font-size: 6rem;
+  font-size: 4rem;
   font-weight: 800;
 }
 
 .product-detail__information {
   display: grid;
-  gap: var(--space-2);
-  padding-block: var(--space-2);
+  gap: 0.875rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--color-text) 5%, transparent);
 }
 
 .product-detail__category {
+  min-width: 0;
+  overflow: hidden;
   color: var(--color-primary);
   font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.06em;
+  text-overflow: ellipsis;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.product-detail__topline {
+  display: flex;
+  min-width: 0;
+  gap: var(--space-1);
+  align-items: start;
+  justify-content: space-between;
 }
 
 .product-detail__information h1 {
+  display: -webkit-box;
+  overflow: hidden;
   margin: 0;
-  font-size: clamp(2rem, 4vw, 3rem);
+  font-size: clamp(1.2rem, 2.1vw, 1.6rem);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .product-detail__information > p {
@@ -122,63 +125,67 @@
 }
 
 .product-detail__information .price-display strong {
-  font-size: 1.75rem;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  line-height: 1.1;
 }
 
-.product-detail__metadata {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding-block-start: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-
-.product-detail__metadata > div {
+.product-detail__price-stock {
   display: flex;
-  justify-content: space-between;
+  min-width: 0;
+  flex-wrap: wrap;
   gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.product-detail__metadata dt {
-  color: color-mix(in srgb, var(--color-text) 65%, transparent);
-}
-
-.product-detail__metadata dd {
+.product-detail__price-stock > .price-display {
+  min-width: 0;
+  width: auto;
   margin: 0;
-  font-weight: 650;
 }
 
 .product-detail__purchase {
   display: grid;
-  grid-template-columns: auto minmax(12rem, 1fr);
-  grid-template-rows: auto auto auto;
-  gap: 0.375rem var(--space-2);
-  align-items: center;
-  padding-block-start: var(--space-1);
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: var(--space-2);
+  align-items: stretch;
+  padding-block-start: 0.25rem;
+}
+
+.product-detail__purchase .quantity-selector__controls {
+  grid-template-columns: 2.25rem 3.25rem 2.25rem;
 }
 
 .product-detail__purchase > .quantity-selector {
-  grid-column: 1;
-  grid-row: 1 / 4;
-  grid-template-rows: subgrid;
+  align-content: center;
+  gap: 0.2rem;
+}
+
+.product-detail__purchase > .quantity-selector > small {
+  white-space: nowrap;
+}
+
+.product-detail__purchase--unknown-stock > .quantity-selector > small {
+  display: none;
 }
 
 .product-detail__purchase > .ui-button {
-  grid-column: 2;
-  grid-row: 2;
-  min-height: 2.75rem;
+  min-height: 4.5rem;
   align-self: stretch;
 }
 
 .product-assurances {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-1);
+  gap: 0.5rem;
 }
 
 .product-assurances > span {
   display: grid;
-  padding: var(--space-2);
+  gap: 0.125rem;
+  padding: 0.625rem 0.75rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -187,6 +194,7 @@
 .product-assurances small,
 .product-specifications small {
   color: color-mix(in srgb, var(--color-text) 62%, transparent);
+  font-size: 0.75rem;
 }
 
 .product-specifications {
@@ -202,46 +210,61 @@
   gap: var(--space-2);
   align-items: end;
   justify-content: space-between;
-  padding: var(--space-3);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .product-specifications header > div > span {
   color: var(--color-primary);
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
 .product-specifications h2 {
-  margin: 0.25rem 0 0;
+  margin: 0.2rem 0 0;
   font-size: 1.125rem;
 }
 
-.product-specifications dl {
-  display: grid;
-  margin: 0;
+.product-specifications header > small {
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+  font-size: 0.75rem;
 }
 
-.product-specifications dl > div {
-  display: grid;
-  grid-template-columns: minmax(10rem, 0.35fr) minmax(0, 1fr);
-  gap: var(--space-2);
-  padding: 0.75rem var(--space-3);
+.product-specifications__table-wrap {
+  overflow-x: auto;
 }
 
-.product-specifications dl > div:nth-child(odd) {
+.product-specifications table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.product-specifications th,
+.product-specifications td {
+  padding: 0.875rem var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.product-specifications tbody tr:last-child th,
+.product-specifications tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.product-specifications th {
+  width: 15rem;
   background: var(--color-surface-low);
+  font-weight: 700;
 }
 
-.product-specifications dt {
-  font-weight: 650;
-}
-
-.product-specifications dd {
-  min-width: 0;
+.product-specifications td {
   overflow-wrap: anywhere;
-  margin: 0;
   color: color-mix(in srgb, var(--color-text) 74%, transparent);
+  line-height: 1.6;
 }
 
 @media (max-width: 48rem) {
@@ -250,32 +273,46 @@
   }
 
   .product-gallery__main {
-    max-height: 25rem;
+    height: clamp(14rem, 48vh, 22rem);
   }
 
+  .product-assurances {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .product-assurances > span {
+    padding: 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  .product-assurances small {
+    font-size: 0.6875rem;
+  }
+
+  .product-specifications th {
+    width: 9rem;
+  }
+}
+
+@media (max-width: 30rem) {
   .product-detail__purchase {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    gap: var(--space-2);
-  }
-
-  .product-detail__purchase > .quantity-selector {
-    grid-column: 1;
-    grid-row: auto;
-    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   }
 
   .product-detail__purchase > .ui-button {
-    grid-column: 1;
-    grid-row: auto;
+    width: 100%;
   }
 
   .product-assurances {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .product-specifications > header,
-  .product-specifications dl > div {
-    grid-template-columns: minmax(0, 1fr);
+  .product-specifications th,
+  .product-specifications td {
+    padding: 0.75rem;
+  }
+
+  .product-specifications th {
+    width: 7rem;
   }
 }
