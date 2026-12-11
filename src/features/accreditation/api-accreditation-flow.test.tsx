@@ -295,6 +295,39 @@ describe('flujo PyME en modo API', () => {
     expect(fetcher.mock.calls[0]?.[0]).toContain('/v1/solicitudes-pyme?mias=true')
   })
 
+  it('estandariza el historial del comprador con búsqueda de página y filtro de estado del servidor', async () => {
+    enableApiSession('COMPRADOR')
+    const pending = {
+      id: 'case-pending', nombreEmpresa: 'Café Central', identificacionEmpresa: '3-101',
+      observaciones: null, estado: 'Pendiente', motivoRechazo: null,
+      fechaCreacion: '2026-12-08T00:00:00Z', fechaModificacion: '2026-12-08T00:00:00Z',
+    }
+    const rejected = { ...pending, id: 'case-rejected', nombreEmpresa: 'Café Norte', estado: 'Rechazada', motivoRechazo: 'Falta un documento.' }
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = new URL(String(input), 'http://localhost')
+      const items = url.searchParams.get('estado') === 'Rechazada' ? [rejected] : [pending, rejected]
+      return jsonResponse({ items, cantidadTotalDeItems: items.length, numeroDePagina: 1, cantidadPorPagina: 25, totalDePaginas: 1 })
+    })
+    stubFetch(fetcher)
+    const user = userEvent.setup()
+    renderTestApp('/acreditacion/estado')
+
+    expect(await screen.findByRole('heading', { name: 'Mi acreditación PYME' })).toBeVisible()
+    expect(await screen.findByRole('table', { name: 'Historial de mis solicitudes PYME' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Fecha de creación' })).toBeVisible()
+    const search = screen.getByRole('searchbox', { name: 'Buscar en esta página' })
+    await user.type(search, 'CAFE')
+    expect(await screen.findByText('Café Central')).toBeVisible()
+    expect(screen.getByText('Café Norte')).toBeVisible()
+    await user.clear(search)
+    await user.click(screen.getByRole('button', { name: 'Estado de solicitud Todos los estados' }))
+    await user.click(screen.getByRole('option', { name: 'Rechazada' }))
+
+    expect(await screen.findByText('Falta un documento.')).toBeVisible()
+    expect(fetcher.mock.calls[1]?.[0]).toContain('estado=Rechazada')
+    expect(fetcher.mock.calls[1]?.[0]).toContain('cantidadPorPagina=25')
+  })
+
   it('envía la solicitud multipart y continúa al historial real', async () => {
     const token = enableApiSession('COMPRADOR')
     const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = []

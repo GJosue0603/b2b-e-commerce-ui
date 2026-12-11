@@ -31,6 +31,20 @@ describe('AccreditationStatusPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('ofrece búsqueda y filtro dentro del historial PYME demostrativo', async () => {
+    const user = userEvent.setup()
+    renderTestApp('/acreditacion/estado', 'buyer-pyme-active')
+
+    expect(await screen.findByRole('table', { name: 'Historial demostrativo de solicitudes PYME' })).toBeVisible()
+    const search = screen.getByRole('searchbox', { name: 'Buscar en solicitudes' })
+    await user.type(search, 'Delta')
+    expect(screen.getAllByText('Soluciones Delta Demo')).toHaveLength(2)
+    await user.clear(search)
+    await user.click(screen.getByRole('button', { name: 'Estado de solicitud Todos los estados' }))
+    await user.click(screen.getByRole('option', { name: 'Rechazada' }))
+    expect(await screen.findByText('No hay solicitudes que coincidan con los filtros.')).toBeVisible()
+  })
+
   it('ofrece nueva solicitud tras rechazo y renovación tras vencimiento', async () => {
     const user = userEvent.setup()
     renderTestApp('/acreditacion/estado', 'buyer-pyme-active')
