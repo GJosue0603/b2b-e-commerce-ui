@@ -349,7 +349,17 @@
 }
 
 .admin-orders-toolbar .ui-field {
-  width: min(100%, 18rem);
+  min-width: 0;
+}
+
+.admin-orders-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 17rem);
+  align-items: end;
+}
+
+.admin-orders-toolbar > .ui-field {
+  width: 100%;
 }
 
 .admin-orders-table {
@@ -361,6 +371,41 @@
   flex-wrap: wrap;
   gap: var(--space-1);
   align-items: center;
+}
+
+.api-order-detail-modal--admin .ui-modal__body {
+  max-height: none;
+  overflow: visible;
+}
+
+.api-order-detail-modal--admin .api-order-detail {
+  gap: var(--space-2);
+}
+
+.api-order-detail-modal--admin .api-order-detail__summary > div {
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-low);
+}
+
+.api-order-detail-modal--admin .api-order-detail__summary dt {
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.api-order-detail-modal--admin .api-order-detail__summary dd {
+  font-size: 0.9375rem;
+}
+
+.api-order-detail-modal--admin .api-order-detail__items {
+  margin-block: var(--space-1) 0;
+}
+
+.api-order-detail__actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-block-start: var(--space-1);
+  border-top: 1px solid var(--color-border);
 }
 
 .admin-table__action {
@@ -538,6 +583,10 @@
 
   .admin-users-toolbar {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-orders-toolbar {
     grid-template-columns: minmax(0, 1fr);
   }
 

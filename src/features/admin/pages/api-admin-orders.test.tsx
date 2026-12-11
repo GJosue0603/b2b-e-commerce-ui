@@ -38,15 +38,21 @@ describe('Pedidos administrativos en modo API', () => {
 
     expect(await screen.findByRole('heading', { name: 'Supervisión de Pedidos' })).toBeVisible()
     expect(await screen.findByRole('cell', { name: 'admin-page-1' })).toBeVisible()
+    const search = screen.getByLabelText('Buscar en esta página')
+    await user.type(search, 'sin-resultados')
+    expect(await screen.findByRole('heading', { name: 'No se encontraron pedidos' })).toBeVisible()
+    await user.clear(search)
+    expect(await screen.findByRole('cell', { name: 'admin-page-1' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Ir a la página 2' }))
     expect(await screen.findByRole('cell', { name: 'admin-page-2' })).toBeVisible()
     await user.selectOptions(screen.getByLabelText('Filtrar por estado'), 'Enviado')
     expect(await screen.findByRole('cell', { name: 'admin-order-2' })).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Marcar Entregado' }))
-    expect(await screen.findByRole('cell', { name: 'Entregado' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Marcar Pagado' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Detalle' }))
     const dialog = await screen.findByRole('dialog', { name: 'Pedido admin-order-2' })
+    expect(within(screen.getByRole('table')).queryByRole('button', { name: 'Marcar Entregado' })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Marcar Entregado' }))
+    expect(await screen.findByRole('cell', { name: 'Entregado' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Marcar Pagado' })).toBeNull()
     expect(await within(dialog).findByText('ID del usuario')).toBeVisible()
 
     expect(requests.map(({ url, init }) => [url, init?.method])).toContainEqual([
@@ -63,26 +69,29 @@ describe('Pedidos administrativos en modo API', () => {
   it('muestra el conflicto 409 y recarga sin simular la transición', async () => {
     enableApiOrdersSession('ADMINISTRADOR')
     let listCalls = 0
+    let currentOrder = apiOrder({ estado: 'Pagado' })
     installOrderFetch(async (input, init) => {
       const url = new URL(String(input), 'http://localhost')
       if (url.pathname === '/v1/pedidos/administracion/order-123/estado' && init?.method === 'PUT') {
+        currentOrder = apiOrder({ estado: 'Enviado' })
         return jsonApiResponse('La transición no es válida.', 409)
       }
       if (url.pathname === '/v1/pedidos/administracion') {
         listCalls += 1
-        return jsonApiResponse(apiOrderPage([
-          apiOrder({ estado: listCalls > 1 ? 'Enviado' : 'Pagado' }),
-        ]))
+        return jsonApiResponse(apiOrderPage([currentOrder]))
       }
+      if (url.pathname === '/v1/pedidos/administracion/order-123') return jsonApiResponse(currentOrder)
       return jsonApiResponse('No encontrado', 404)
     })
     const user = userEvent.setup()
     renderTestApp('/admin/pedidos')
 
-    await user.click(await screen.findByRole('button', { name: 'Marcar Enviado' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('El estado cambió antes de guardar.')
+    await user.click(await screen.findByRole('button', { name: 'Detalle' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pedido order-123' })
+    await user.click(within(dialog).getByRole('button', { name: 'Marcar Enviado' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('El estado cambió antes de guardar.')
     expect(await screen.findByRole('cell', { name: 'Enviado' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Marcar Entregado' })).toBeVisible()
+    expect(await within(dialog).findByRole('button', { name: 'Marcar Entregado' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Marcar Pagado' })).toBeNull()
     expect(listCalls).toBe(2)
   })

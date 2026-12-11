@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ApiOrder } from '../../../api/contracts/orders'
+import { ApiHttpError } from '../../../api/http-client'
 import { ordersApi } from '../../../api/services/orders'
 import { Alert, Badge, Button, Modal, Skeleton } from '../../../shared/ui'
 import { formatCRC } from '../../../shared/utils/pricing'
@@ -8,8 +9,10 @@ import { isOrderSessionExpired, orderApiErrorMessage } from '../order-api-errors
 
 export interface ApiOrderDetailDialogProps {
   readonly admin?: boolean
+  readonly onAdminStatusUpdate?: (order: ApiOrder) => Promise<void>
   readonly orderId: string
   readonly onClose: () => void
+  readonly statusUpdatePending?: boolean
 }
 
 type DetailState =
@@ -32,10 +35,27 @@ function statusVariant(status: ApiOrder['estado']): 'success' | 'primary' | 'neu
   return 'neutral'
 }
 
-export function ApiOrderDetailDialog({ admin = false, orderId, onClose }: ApiOrderDetailDialogProps) {
+export function ApiOrderDetailDialog({ admin = false, onAdminStatusUpdate, orderId, onClose, statusUpdatePending = false }: ApiOrderDetailDialogProps) {
   const { signOut } = useAuth()
   const [state, setState] = useState<DetailState>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
+  const [statusError, setStatusError] = useState<string | null>(null)
+
+  const updateStatus = async (order: ApiOrder) => {
+    if (!onAdminStatusUpdate) return
+    setStatusError(null)
+    try {
+      await onAdminStatusUpdate(order)
+      setReloadKey((current) => current + 1)
+    } catch (reason: unknown) {
+      if (reason instanceof ApiHttpError && reason.status === 409) {
+        setStatusError('El estado cambió antes de guardar. Se actualizó el pedido; revisa su estado actual.')
+        setReloadKey((current) => current + 1)
+      } else {
+        setStatusError(orderApiErrorMessage(reason))
+      }
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -60,7 +80,8 @@ export function ApiOrderDetailDialog({ admin = false, orderId, onClose }: ApiOrd
 
   return (
     <Modal
-      description="Detalle recibido desde el servicio de pedidos."
+      className={admin ? 'api-order-detail-modal api-order-detail-modal--admin' : 'api-order-detail-modal'}
+      description={admin ? 'Información del pedido, su estado y sus artículos.' : 'Detalle recibido desde el servicio de pedidos.'}
       onClose={onClose}
       open
       size="lg"
@@ -70,12 +91,14 @@ export function ApiOrderDetailDialog({ admin = false, orderId, onClose }: ApiOrd
       {state.status === 'error' && <Alert title="No pudimos cargar el pedido" variant="danger">
         {state.message}<Button onClick={() => { setState({ status: 'loading' }); setReloadKey((current) => current + 1) }} size="sm" variant="secondary">Reintentar</Button>
       </Alert>}
-      {state.status === 'success' && <OrderDetails admin={admin} order={state.order} />}
+      {statusError && <Alert title="No se pudo actualizar el pedido" variant="danger">{statusError}</Alert>}
+      {state.status === 'success' && <OrderDetails admin={admin} onUpdateStatus={admin ? updateStatus : undefined} order={state.order} statusUpdatePending={statusUpdatePending} />}
     </Modal>
   )
 }
 
-function OrderDetails({ admin, order }: { readonly admin: boolean; readonly order: ApiOrder }) {
+function OrderDetails({ admin, onUpdateStatus, order, statusUpdatePending }: { readonly admin: boolean; readonly onUpdateStatus?: (order: ApiOrder) => Promise<void>; readonly order: ApiOrder; readonly statusUpdatePending: boolean }) {
+  const next = order.estado === 'Pagado' ? 'Enviado' : order.estado === 'Enviado' ? 'Entregado' : null
   return (
     <div className="api-order-detail">
       <dl className="api-order-detail__summary">
@@ -100,7 +123,7 @@ function OrderDetails({ admin, order }: { readonly admin: boolean; readonly orde
           </ul>
         )}
       </section>
-      <p className="api-order-detail__total-note">El monto mostrado es el valor autoritativo devuelto por el backend.</p>
+      {onUpdateStatus && next && <div className="api-order-detail__actions"><Button disabled={statusUpdatePending} loading={statusUpdatePending} onClick={() => void onUpdateStatus(order)}>{`Marcar ${next}`}</Button></div>}
     </div>
   )
 }
