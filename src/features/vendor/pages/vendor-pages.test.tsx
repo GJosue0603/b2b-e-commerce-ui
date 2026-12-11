@@ -41,6 +41,7 @@ describe('gestión de catálogo del Vendedor', () => {
     expect(router.state.location.pathname).toBe('/vendedor/productos')
 
     await router.navigate('/catalogo')
+    await screen.findByRole('heading', { name: 'Catálogo de Tecnología' })
     expect(await screen.findByText('Base USB-C Demo')).toBeVisible()
   })
 
@@ -51,6 +52,28 @@ describe('gestión de catálogo del Vendedor', () => {
     await screen.findByText('Teclado mecánico inalámbrico')
     await user.type(screen.getByLabelText('Buscar productos'), 'resultado inexistente')
     expect(await screen.findByRole('heading', { name: 'No hay productos que coincidan' })).toBeVisible()
+  })
+
+  it('edita un producto en un modal por pasos sin abandonar el listado', async () => {
+    const user = userEvent.setup()
+    const { router } = renderTestApp('/vendedor/productos', 'seller')
+
+    await screen.findByText('Teclado mecánico inalámbrico')
+    const firstEditButton = screen.getAllByRole('button', { name: 'Editar' }).at(0)
+    if (!firstEditButton) throw new Error('No se encontró una acción de edición.')
+    await user.click(firstEditButton)
+
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(screen.getByRole('heading', { name: /Editar producto:/ })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Información general' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/vendedor/productos')
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByRole('heading', { name: 'Estructura de precios' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByRole('heading', { name: 'Visibilidad y catálogo' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Atrás' }))
+    expect(screen.getByRole('heading', { name: 'Estructura de precios' })).toBeVisible()
   })
 
   it('mantiene la supervisión administrativa en modo lectura', async () => {
@@ -70,6 +93,7 @@ describe('gestión de catálogo del Vendedor', () => {
   })
 
   it('usa la lista gestionada de productos en API y habilita las mutaciones existentes', async () => {
+    const user = userEvent.setup()
     vi.stubEnv('VITE_API_BASE_URL', '/v1')
     vi.stubEnv('VITE_CATALOG_DATA_MODE', 'api')
     vi.stubEnv('VITE_AUTH_MODE', 'demo')
@@ -129,6 +153,13 @@ describe('gestión de catálogo del Vendedor', () => {
           new URL(String(input), 'http://localhost').searchParams.get('gestion') === 'true',
       ),
     ).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByRole('img', { name: 'Imagen actual' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Retirar' })).toBeVisible()
 
     await router.navigate('/vendedor/productos/nuevo')
     expect(await screen.findByRole('heading', { name: 'Nuevo producto' })).toBeVisible()

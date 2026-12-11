@@ -2,9 +2,11 @@ import { createContext, useContext } from 'react'
 import type { AlertVariant } from './Alert'
 
 export interface ToastMessage {
+  readonly durationMs?: number
   readonly message: string
   readonly title?: string
   readonly variant?: AlertVariant
+  readonly wide?: boolean
 }
 
 export const ToastContext = createContext<{

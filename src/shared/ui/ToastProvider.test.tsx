@@ -25,3 +25,21 @@ it('muestra el aviso sobre el modal y lo retira después de cinco segundos', () 
   expect(view.queryByRole('alert')).toBeNull()
   expect(modal).toBeVisible()
 })
+
+it('admite una notificación amplia con duración personalizada', () => {
+  vi.useFakeTimers()
+  render(
+    <ToastProvider>
+      <Notification durationMs={7_000} message="Aviso prolongado" wide />
+    </ToastProvider>,
+  )
+
+  const notification = screen.getByRole('status')
+  expect(notification.parentElement).toHaveClass('ui-toast--wide')
+
+  act(() => vi.advanceTimersByTime(6_999))
+  expect(notification).toBeVisible()
+
+  act(() => vi.advanceTimersByTime(1))
+  expect(screen.queryByRole('status')).toBeNull()
+})

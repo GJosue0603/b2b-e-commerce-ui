@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Producto } from '../../../domain'
+import type { ProductInput } from '../../../services'
 import { paths } from '../../../app/router/paths'
 import { useAppServices } from '../../../app/services'
 import { formatCRC } from '../../../shared/utils/pricing'
@@ -12,6 +13,7 @@ import {
   DataTable,
   EmptyState,
   KpiCard,
+  Modal,
   Notification,
   TablePagination,
   Select,
@@ -20,7 +22,8 @@ import {
   type DataTableColumn,
 } from '../../../shared/ui'
 import { useManagedCatalog } from '../hooks/useManagedCatalog'
-import { setProductActive } from '../usecases/updateProduct'
+import { ProductForm } from '../components'
+import { setProductActive, updateProduct } from '../usecases/updateProduct'
 import { resolveCatalogDataMode } from '../../catalog/hooks/useCatalogReader'
 import { createCatalogApi } from '../../../api/services/catalog'
 import { ApiHttpError } from '../../../api/http-client'
@@ -89,8 +92,10 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
   const [categoryId, setCategoryId] = useState('')
   const [stock, setStock] = useState<StockFilter>('todos')
   const [pendingToggle, setPendingToggle] = useState<Producto | null>(null)
+  const [editingProduct, setEditingProduct] = useState<Producto | null>(null)
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null)
 
   const filteredProducts = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('es')
@@ -150,7 +155,7 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
               <Button
                 aria-label="Editar"
                 className="vendor-icon-action"
-                onClick={() => navigate(paths.sellerProductEdit(product.id))}
+                onClick={() => { setActionError(null); setActionSuccess(null); setEditingProduct(product) }}
                 size="sm"
                 title="Editar producto"
                 variant="ghost"
@@ -193,6 +198,45 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
     }
   }
 
+  const mutationError = (reason: unknown) => {
+    const status = reason instanceof ApiHttpError ? reason.status : 0
+    if (status === 401) clearApiAccessToken()
+    return status === 401 ? 'La sesión expiró. Inicia sesión nuevamente.'
+      : status === 403 ? 'No tienes permisos para gestionar productos.'
+        : status === 404 ? 'El producto ya no existe.'
+          : status === 409 ? 'La operación entra en conflicto con el estado actual del catálogo.'
+            : status === 400 && reason instanceof Error ? reason.message
+              : reason instanceof Error ? reason.message : 'No fue posible completar la operación.'
+  }
+
+  const handleEditSubmit = async (input: ProductInput, images: readonly File[] = []) => {
+    if (!editingProduct) return
+    try {
+      if (apiMode) {
+        const api = createCatalogApi()
+        await api.updateProduct(editingProduct.id, {
+          categoriaId: input.categoriaId,
+          descripcion: input.descripcion.trim() || null,
+          existencias: null,
+          nombre: input.nombre,
+          precioPyme: input.precioPyme,
+          precioRegular: input.precioRegular,
+        })
+        if (images.length > 0) await api.uploadImages(editingProduct.id, images)
+      } else {
+        await updateProduct(catalog, editingProduct.id, input)
+      }
+      await reload()
+      setEditingProduct(null)
+      setActionSuccess('Los cambios del producto se guardaron correctamente.')
+    } catch (reason) {
+      throw new Error(mutationError(reason), { cause: reason })
+    }
+  }
+
+  const missingManagedPrices = apiMode && editingProduct !== null &&
+    (editingProduct.precioRegular === null || editingProduct.precioPyme === null)
+
   return (
     <section className="vendor-page">
       <header className="vendor-page__header">
@@ -214,6 +258,7 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
         {searchParams.get('guardado') && <Notification variant="success" message={apiMode ? 'El producto se guardó correctamente en la API.' : 'El producto se guardó en el repositorio mock y ya está disponible según su estado.'} />}
       {error && <Alert variant="danger">{error}</Alert>}
       {actionError && <Notification variant="danger" message={actionError} />}
+      {actionSuccess && <Notification variant="success" message={actionSuccess} />}
 
       <div className="vendor-kpis">
         <KpiCard detail="Visibles en la tienda" label="Productos activos" tone="success" value={products.filter((product) => product.activo).length} />
@@ -259,6 +304,57 @@ export function ProductsPage({ supervision = false }: ProductsPageProps) {
       >
         <p>{pendingToggle?.activo ? 'El producto dejará de aparecer en la tienda pública.' : 'El producto volverá a aparecer si su categoría también está activa.'}</p>
       </ConfirmDialog>
+
+      {editingProduct && (
+        <Modal
+          className="vendor-product-edit-modal"
+          description="Edita el producto por secciones. Los datos generales se guardan al finalizar."
+          onClose={() => setEditingProduct(null)}
+          open
+          size="lg"
+          title={`Editar producto: ${editingProduct.nombre}`}
+        >
+          {missingManagedPrices && (
+            <Notification
+              durationMs={7_000}
+              message="El backend no expone el precio regular y el precio PYME de este producto. Para evitar sobrescribirlos con datos inventados, solo puedes gestionar su inventario e imágenes."
+              title="Edición de datos no disponible"
+              variant="warning"
+              wide
+            />
+          )}
+          <ProductForm
+            apiMode={apiMode}
+            categories={categories}
+            initialProduct={editingProduct}
+            onAdjustInventory={apiMode ? async (delta) => {
+              try {
+                const result = await createCatalogApi().adjustInventory(editingProduct.id, { cantidad: delta })
+                if (result) setEditingProduct((current) => current ? { ...current, disponible: result.existencias > 0, existencias: result.existencias } : current)
+                await reload()
+              } catch (reason) { throw new Error(mutationError(reason), { cause: reason }) }
+            } : undefined}
+            onCancel={() => setEditingProduct(null)}
+            onDeleteImage={apiMode ? async (imageId) => {
+              try {
+                await createCatalogApi().deleteImage(editingProduct.id, imageId)
+                await reload()
+              } catch (reason) { throw new Error(mutationError(reason), { cause: reason }) }
+            } : undefined}
+            onSubmit={handleEditSubmit}
+            onUploadImages={apiMode ? async (images) => {
+              try {
+                await createCatalogApi().uploadImages(editingProduct.id, images)
+                await reload()
+              } catch (reason) { throw new Error(mutationError(reason), { cause: reason }) }
+            } : undefined}
+            productFieldsDisabled={missingManagedPrices}
+            role="vendedor"
+            submitLabel="Guardar cambios"
+            wizard
+          />
+        </Modal>
+      )}
     </section>
   )
 }
