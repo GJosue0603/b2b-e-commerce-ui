@@ -106,9 +106,6 @@ export function CartPage({ accreditation }: CartPageProps) {
               Vaciar carrito
             </Button>
           )}
-          {lines.length > 0 && (
-            <Link to={routePatterns.catalog}>Seguir comprando</Link>
-          )}
         </div>
       </header>
 

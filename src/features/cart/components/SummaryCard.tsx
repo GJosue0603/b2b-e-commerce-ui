@@ -52,15 +52,16 @@ export function SummaryCard({
         )}
       </dl>
       {mode === 'demo' ? (
-        <>
-          <Link className="summary-card__checkout" to={routePatterns.checkout}>
-            Continuar al pago
-          </Link>
-          <small>El pago y su autorización serán simulados en esta demo.</small>
-        </>
+        <small>El pago y su autorización serán simulados en esta demo.</small>
       ) : (
-        <small>Checkout y pagos no están conectados a la API.</small>
+        <small>El checkout revisará la configuración antes de iniciar el pago.</small>
       )}
+      <Link className="summary-card__checkout" to={routePatterns.checkout}>
+        Continuar al checkout
+      </Link>
+      <Link className="summary-card__continue" to={routePatterns.catalog}>
+        Seguir comprando
+      </Link>
     </aside>
   )
 }
