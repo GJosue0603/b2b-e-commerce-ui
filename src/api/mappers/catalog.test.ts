@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { ApiCategory, ApiProduct } from '../contracts/catalog'
-import { ApiResponseError } from '../http-client'
+import type { ApiCategory, ApiCategoryWriteResponse, ApiProduct } from '../contracts/catalog'
 import { mapApiCategory, mapApiProduct } from './catalog'
 
-const category: ApiCategory = {
+const category: ApiCategoryWriteResponse = {
   id: '65f000000000000000000001',
   nombre: 'Audio',
   descripcion: 'Productos de audio',
@@ -15,26 +14,26 @@ const category: ApiCategory = {
   },
   fechaCreacion: '2026-10-01T10:00:00Z',
 }
+const readCategory: ApiCategory = { id: category.id, nombre: category.nombre, descripcion: category.descripcion }
 
 const product: ApiProduct = {
   id: '65f000000000000000000002',
   nombre: 'Audífonos',
   descripcion: 'Audífonos inalámbricos',
-  categoria: category,
-  precioRegular: 34900,
-  precioPyme: 31500,
-  existencias: 12,
-  imagenUrl: '/images/audifonos.jpg',
-  activo: true,
-  creadoPor: {
-    id: '65f000000000000000000010',
-    nombre: 'Administrador',
-    rol: 'ADMINISTRADOR',
-  },
-  fechaCreacion: '2026-10-02T10:00:00Z',
+  categoria: readCategory,
+  precioAplicable: 34900,
+  disponible: true,
+  imagenes: [{ id: '65f000000000000000000003', url: '/v1/productos/65f000000000000000000002/imagenes/65f000000000000000000003' }],
 }
 
 describe('mapeadores del catálogo API', () => {
+  it('mapea el DTO real de lectura de categoría sin inventar auditoría ni estado', () => {
+    expect(mapApiCategory(readCategory)).toEqual({
+      id: category.id,
+      nombre: category.nombre,
+      descripcion: category.descripcion,
+    })
+  })
   it('mapea la categoría conservando el identificador real del backend', () => {
     expect(mapApiCategory(category)).toEqual({
       id: category.id,
@@ -55,16 +54,16 @@ describe('mapeadores del catálogo API', () => {
       nombre: product.nombre,
       descripcion: product.descripcion,
       categoriaId: category.id,
-      precioRegular: 34900,
-      precioPyme: 31500,
-      existencias: 12,
-      imagenUrl: product.imagenUrl,
+      precioAplicable: 34900,
+      precioRegular: null,
+      precioPyme: null,
+      existencias: 0,
+      existenciasExactas: false,
+      disponible: true,
+      imagenUrl: product.imagenes[0]!.url,
+      imagenes: product.imagenes,
       activo: true,
-      creadoPor: {
-        id: product.creadoPor!.id,
-        nombre: product.creadoPor!.nombre,
-      },
-      fechaCreacion: product.fechaCreacion,
+      fechaCreacion: null,
     })
   })
 
@@ -75,16 +74,12 @@ describe('mapeadores del catálogo API', () => {
     expect(result).not.toHaveProperty('modificadoPor')
   })
 
-  it('permite productos importados sin colaboradores de auditoría', () => {
-    const result = mapApiProduct({ ...product, creadoPor: null, modificadoPor: null })
-    expect(result.categoriaId).toBe(category.id)
-    expect(result).not.toHaveProperty('creadoPor')
-    expect(result).not.toHaveProperty('modificadoPor')
+  it('no usa el favicon de la aplicación como si fuera una imagen del producto', () => {
+    const result = mapApiProduct({ ...product, imagenes: [] })
+    expect(result.imagenUrl).toBe('')
   })
 
-  it('rechaza productos sin categoría válida en vez de fabricar una categoría', () => {
-    expect(() =>
-      mapApiProduct({ ...product, categoria: null }),
-    ).toThrow(ApiResponseError)
+  it('representa categoriaId vacío cuando el backend devuelve categoria nula', () => {
+    expect(mapApiProduct({ ...product, categoria: null }).categoriaId).toBe('')
   })
 })

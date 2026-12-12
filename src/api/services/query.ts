@@ -9,6 +9,9 @@ export function toPageQueryString(query: ApiPageQuery = {}): string {
   if (query.cantidadPorPagina !== undefined) {
     search.set('cantidadPorPagina', String(query.cantidadPorPagina))
   }
+  if (query.busqueda) search.set('busqueda', query.busqueda)
+  if (query.categoriaId) search.set('categoriaId', query.categoriaId)
+  if (query.gestion !== undefined) search.set('gestion', String(query.gestion))
   const value = search.toString()
   return value ? `?${value}` : ''
 }

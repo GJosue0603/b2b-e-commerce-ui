@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Alert } from './Alert'
 import { ToastContext, type ToastMessage } from './toast-context'
 
-const toastDurationMs = 5_000
+const defaultToastDurationMs = 5_000
 
 export function ToastProvider({ children }: { readonly children: ReactNode }) {
   const [toast, setToast] = useState<ToastMessage>()
@@ -17,7 +17,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
 
   useEffect(() => {
     if (!toast) return
-    const timer = window.setTimeout(() => setToast(undefined), toastDurationMs)
+    const timer = window.setTimeout(() => setToast(undefined), toast.durationMs ?? defaultToastDurationMs)
     return () => window.clearTimeout(timer)
   }, [toast])
 
@@ -25,7 +25,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
     <ToastContext.Provider value={context}>
       {children}
       {toast && createPortal(
-        <div className="ui-toast">
+        <div className={`ui-toast${toast.wide ? ' ui-toast--wide' : ''}`}>
           <Alert onDismiss={() => setToast(undefined)} title={toast.title} variant={toast.variant}>
             {toast.message}
           </Alert>
@@ -36,11 +36,11 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
   )
 }
 
-export function Notification({ message, title, variant }: ToastMessage) {
+export function Notification({ durationMs, message, title, variant, wide }: ToastMessage) {
   const notify = useContext(ToastContext)?.notify
   useEffect(() => {
-    notify?.({ message, title, variant })
-  }, [message, notify, title, variant])
+    notify?.({ durationMs, message, title, variant, wide })
+  }, [durationMs, message, notify, title, variant, wide])
 
-  return !notify ? <ToastProvider><Notification message={message} title={title} variant={variant} /></ToastProvider> : null
+  return !notify ? <ToastProvider><Notification durationMs={durationMs} message={message} title={title} variant={variant} wide={wide} /></ToastProvider> : null
 }

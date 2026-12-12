@@ -8,5 +8,12 @@ export interface ApiUser {
   readonly rol: string
   readonly activo: boolean
   readonly fechaCreacion: string
-  readonly fechaActualizacion: string
+  readonly fechaModificacion?: string | null
+}
+
+export interface ApiProfileUpdate {
+  readonly nombre: string
+  readonly apellido1: string
+  readonly apellido2: string
+  readonly telefono: string
 }

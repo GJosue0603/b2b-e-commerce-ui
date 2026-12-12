@@ -36,7 +36,7 @@ async function renderDetail(activePyme = false) {
 }
 
 describe('ProductDetailPage', () => {
-  it('muestra detalle, breadcrumb, galería y precio regular', async () => {
+  it('muestra detalle compacto, galería y precio regular sin migas de pan', async () => {
     await renderDetail()
 
     expect(
@@ -45,7 +45,7 @@ describe('ProductDetailPage', () => {
         name: 'Teclado mecánico inalámbrico',
       }),
     ).toBeVisible()
-    expect(screen.getByRole('navigation', { name: 'Migas de pan' })).toBeVisible()
+    expect(screen.queryByRole('navigation', { name: 'Migas de pan' })).toBeNull()
     expect(
       screen.getByRole('button', {
         name: /mostrar imagen 1 de teclado mecánico inalámbrico/i,
@@ -110,7 +110,7 @@ describe('ProductDetailPage', () => {
     expect(screen.getByLabelText('Cargando detalle del producto')).toBeVisible()
   })
 
-  it('usa detalle HTTP y no presenta especificaciones ficticias en modo API', async () => {
+  it('usa detalle HTTP y presenta la descripción en la tabla de información', async () => {
     vi.stubEnv('VITE_API_BASE_URL', '/v1')
     vi.stubEnv('VITE_CATALOG_DATA_MODE', 'api')
 
@@ -164,10 +164,9 @@ describe('ProductDetailPage', () => {
     )
 
     expect(await screen.findByRole('heading', { name: product.nombre })).toBeVisible()
-    expect(screen.getAllByText(product.descripcion)[0]).toBeVisible()
-    expect(
-      screen.getByRole('heading', { name: 'Información del producto' }),
-    ).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Descripción y detalles' })).toBeVisible()
+    expect(screen.getByText(product.descripcion)).toBeVisible()
+    expect(screen.getByRole('rowheader', { name: 'Descripción' })).toBeVisible()
     expect(screen.queryByText('Bluetooth y conexión USB')).toBeNull()
     expect(screen.queryByText('12 meses con soporte técnico local')).toBeNull()
   })

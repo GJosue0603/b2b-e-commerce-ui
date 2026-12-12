@@ -42,14 +42,18 @@ export function CartItemRow({
   const subtotal =
     serverItem?.subtotal ??
     (unitPrice === undefined ? undefined : unitPrice * item.cantidad)
-  const maximumQuantity = product?.existencias ?? item.cantidad
+  const maximumQuantity = !product
+    ? item.cantidad
+    : product.existenciasExactas === false
+      ? product.disponible && serverItem?.disponible !== false ? 99 : item.cantidad
+      : product.existencias
 
   const handleUpdateQuantity = async (quantity: number) => {
     setMutationError(undefined)
     const result = await onUpdateQuantity(
       item.productoId,
       quantity,
-      product?.existencias ?? 0,
+      maximumQuantity,
     )
     if (!result.ok) setMutationError(result.message)
   }
@@ -74,39 +78,47 @@ export function CartItemRow({
           <span aria-hidden="true">{productName.slice(0, 1)}</span>
         )}
       </div>
-      <div className="cart-item-row__details">
-        <h2>{productName}</h2>
-        <span>
-          {unitPrice === undefined
-            ? 'Precio no disponible'
-            : `${formatCRC(unitPrice)} por unidad`}
-        </span>
-        {serverItem?.disponible === false && (
-          <small role="status">
-            Producto no disponible o existencias insuficientes. Ajusta la
-            cantidad si hay stock o elimina el producto.
-          </small>
-        )}
+      <div className="cart-item-row__content">
         <button
           className="cart-item-row__remove"
           disabled={pending}
           onClick={() => void handleRemove()}
           type="button"
+          aria-label={`Eliminar ${productName} del carrito`}
+          title="Eliminar producto"
         >
-          {pending ? 'Actualizando…' : 'Eliminar'}
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+          </svg>
         </button>
-      </div>
-      <QuantitySelector
-        disabled={pending || !product || maximumQuantity < 1}
-        label="Cantidad"
-        accessibleLabel={`Cantidad de ${productName}`}
-        max={maximumQuantity}
-        onChange={(quantity) => void handleUpdateQuantity(quantity)}
-        value={item.cantidad}
-      />
-      <div className="cart-item-row__subtotal">
-        <span>Subtotal</span>
-        <strong>{subtotal === undefined ? 'No disponible' : formatCRC(subtotal)}</strong>
+        <div className="cart-item-row__details">
+          <h2>{productName}</h2>
+          <span>
+            {unitPrice === undefined
+              ? 'Precio no disponible'
+              : `${formatCRC(unitPrice)} por unidad`}
+          </span>
+          {serverItem?.disponible === false && (
+            <small role="status">
+              Producto no disponible o existencias insuficientes. Ajusta la
+              cantidad si hay stock o elimina el producto.
+            </small>
+          )}
+        </div>
+        <div className="cart-item-row__footer">
+          <QuantitySelector
+            disabled={pending || !product || maximumQuantity < 1}
+            label="Cantidad"
+            accessibleLabel={`Cantidad de ${productName}`}
+            max={maximumQuantity}
+            onChange={(quantity) => void handleUpdateQuantity(quantity)}
+            value={item.cantidad}
+          />
+          <div className="cart-item-row__subtotal">
+            <span>Subtotal</span>
+            <strong>{subtotal === undefined ? 'No disponible' : formatCRC(subtotal)}</strong>
+          </div>
+        </div>
       </div>
       {mutationError && (
         <Notification title="No se pudo actualizar el carrito" variant="danger" message={mutationError} />

@@ -15,7 +15,8 @@ import type {
 import type { RepositoryRequestOptions } from './common'
 
 export interface BuyerProfileInput {
-  readonly apellidos: string
+  readonly apellido1: string
+  readonly apellido2: string
   readonly correo: string
   readonly nombre: string
   readonly telefono: string

@@ -8,6 +8,28 @@ function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' }, status })
 }
 
+function stubFetch(
+  handler: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+) {
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>(async (input, init) => {
+    if (String(input) === '/v1/usuarios/user-api-1') {
+      return jsonResponse({
+        id: 'user-api-1',
+        nombre: 'Usuario',
+        apellido1: 'De prueba',
+        apellido2: '',
+        correo: 'test@example.test',
+        telefono: '+50688888888',
+        rol: 'COMPRADOR',
+        activo: true,
+        fechaCreacion: '2026-12-08T00:00:00Z',
+        fechaModificacion: null,
+      })
+    }
+    return handler(input, init)
+  }))
+}
+
 function createToken(role: 'ADMINISTRADOR' | 'COMPRADOR') {
   const encode = (value: string) => btoa(value).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
   return `${encode('{"alg":"none"}')}.${encode(JSON.stringify({ activo: true, email: 'test@example.test', exp: Math.floor(Date.now() / 1000) + 60, rol: role, sub: 'user-api-1' }))}.signature`
@@ -43,7 +65,7 @@ describe('flujo PyME en modo API', () => {
       .mockResolvedValueOnce(jsonResponse('El comprador ya tiene una acreditación PYME vigente.', 409))
       .mockResolvedValueOnce(jsonResponse(request, 201))
       .mockResolvedValueOnce(jsonResponse({ ...page, cantidadTotalDeItems: 1, items: [request], totalDePaginas: 1 }))
-    vi.stubGlobal('fetch', fetcher)
+    stubFetch(fetcher)
     const user = userEvent.setup()
     const { router } = renderTestApp('/acreditacion/estado')
 
@@ -122,7 +144,7 @@ describe('flujo PyME en modo API', () => {
       }))
       .mockResolvedValueOnce(jsonResponse(approved))
       .mockResolvedValueOnce(jsonResponse('No se encontró la constancia PYME.', 404))
-    vi.stubGlobal('fetch', fetcher)
+    stubFetch(fetcher)
     const user = userEvent.setup()
     const { router } = renderTestApp('/admin/acreditaciones')
 
@@ -179,7 +201,7 @@ describe('flujo PyME en modo API', () => {
         totalDePaginas: size === 100 ? 2 : 1,
       })
     })
-    vi.stubGlobal('fetch', fetcher)
+    stubFetch(fetcher)
     const user = userEvent.setup()
     renderTestApp('/admin/acreditaciones')
 
@@ -229,7 +251,7 @@ describe('flujo PyME en modo API', () => {
       .mockResolvedValueOnce(hasPdf
         ? new Response('%PDF-demo', { headers: { 'Content-Type': 'application/pdf' } })
         : jsonResponse('No se encontró la constancia PYME.', 404))
-    vi.stubGlobal('fetch', fetcher)
+    stubFetch(fetcher)
     const user = userEvent.setup()
     renderTestApp('/acreditacion/estado')
 
@@ -261,7 +283,7 @@ describe('flujo PyME en modo API', () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
       jsonResponse({ cantidadTotalDeItems: 0, items: [], numeroDePagina: 1, cantidadPorPagina: 10, totalDePaginas: 0 }),
     )
-    vi.stubGlobal('fetch', fetcher)
+    stubFetch(fetcher)
     const user = userEvent.setup()
     const { router } = renderTestApp('/')
 
@@ -273,6 +295,39 @@ describe('flujo PyME en modo API', () => {
     expect(fetcher.mock.calls[0]?.[0]).toContain('/v1/solicitudes-pyme?mias=true')
   })
 
+  it('estandariza el historial del comprador con búsqueda de página y filtro de estado del servidor', async () => {
+    enableApiSession('COMPRADOR')
+    const pending = {
+      id: 'case-pending', nombreEmpresa: 'Café Central', identificacionEmpresa: '3-101',
+      observaciones: null, estado: 'Pendiente', motivoRechazo: null,
+      fechaCreacion: '2026-12-08T00:00:00Z', fechaModificacion: '2026-12-08T00:00:00Z',
+    }
+    const rejected = { ...pending, id: 'case-rejected', nombreEmpresa: 'Café Norte', estado: 'Rechazada', motivoRechazo: 'Falta un documento.' }
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = new URL(String(input), 'http://localhost')
+      const items = url.searchParams.get('estado') === 'Rechazada' ? [rejected] : [pending, rejected]
+      return jsonResponse({ items, cantidadTotalDeItems: items.length, numeroDePagina: 1, cantidadPorPagina: 25, totalDePaginas: 1 })
+    })
+    stubFetch(fetcher)
+    const user = userEvent.setup()
+    renderTestApp('/acreditacion/estado')
+
+    expect(await screen.findByRole('heading', { name: 'Mi acreditación PYME' })).toBeVisible()
+    expect(await screen.findByRole('table', { name: 'Historial de mis solicitudes PYME' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Fecha de creación' })).toBeVisible()
+    const search = screen.getByRole('searchbox', { name: 'Buscar en esta página' })
+    await user.type(search, 'CAFE')
+    expect(await screen.findByText('Café Central')).toBeVisible()
+    expect(screen.getByText('Café Norte')).toBeVisible()
+    await user.clear(search)
+    await user.click(screen.getByRole('button', { name: 'Estado de solicitud Todos los estados' }))
+    await user.click(screen.getByRole('option', { name: 'Rechazada' }))
+
+    expect(await screen.findByText('Falta un documento.')).toBeVisible()
+    expect(fetcher.mock.calls[1]?.[0]).toContain('estado=Rechazada')
+    expect(fetcher.mock.calls[1]?.[0]).toContain('cantidadPorPagina=25')
+  })
+
   it('envía la solicitud multipart y continúa al historial real', async () => {
     const token = enableApiSession('COMPRADOR')
     const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = []
@@ -280,7 +335,7 @@ describe('flujo PyME en modo API', () => {
       jsonResponse({ id: '507f1f77bcf86cd799439011', estado: 'Pendiente', fechaCreacion: '2026-12-08T00:00:00Z' }, 201),
       jsonResponse({ cantidadTotalDeItems: 1, items: [], numeroDePagina: 1, cantidadPorPagina: 10, totalDePaginas: 1 }),
     ]
-    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    stubFetch(async (input: RequestInfo | URL, init?: RequestInit) => {
       requests.push({ input, init })
       return responses.shift() ?? jsonResponse('Sin respuesta', 500)
     })
@@ -308,7 +363,7 @@ describe('flujo PyME en modo API', () => {
       .mockResolvedValueOnce(jsonResponse(request))
       .mockResolvedValueOnce(jsonResponse('No se encontró la constancia PYME.', 404))
       .mockResolvedValueOnce(jsonResponse({ ...request, estado: 'Rechazada', motivoRechazo: 'Documento vencido' }))
-    vi.stubGlobal('fetch', fetcher)
+    stubFetch(fetcher)
     const user = userEvent.setup()
     renderTestApp(`/admin/acreditaciones/${request.id}`)
 

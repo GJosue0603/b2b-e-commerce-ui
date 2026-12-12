@@ -18,6 +18,7 @@ import {
   CheckoutSummary,
   PaymentScenarioControl,
 } from '../components'
+import { ApiCheckoutPage } from './ApiCheckoutPage'
 import './checkout-page.css'
 
 export interface CheckoutPageProps {
@@ -25,15 +26,34 @@ export interface CheckoutPageProps {
 }
 
 export function CheckoutPage({ accreditation }: CheckoutPageProps) {
+  const { authMode } = useAuth()
+  const cart = useCart()
+  const catalogMode = resolveCatalogDataMode()
+  const anyApiMode = authMode === 'api' || cart.mode === 'api' || catalogMode === 'api'
+  const allApiModes = authMode === 'api' && cart.mode === 'api' && catalogMode === 'api'
+
+  if (anyApiMode) {
+    if (allApiModes) return <ApiCheckoutPage />
+    return (
+      <main className="container checkout-page">
+        <header className="checkout-page__header"><span>Configuración incompleta</span><h1>Revisar y pagar</h1></header>
+        <Alert title="No se puede iniciar el pago" variant="warning">
+          Activa autenticación, catálogo y carrito en modo API. Para evitar mezclar datos de demo con IDs o sesiones del backend, no se iniciará una compra simulada.
+        </Alert>
+        <Link to={routePatterns.cart}>Volver al carrito</Link>
+      </main>
+    )
+  }
+
+  return <DemoCheckoutPage accreditation={accreditation} />
+}
+
+function DemoCheckoutPage({ accreditation }: CheckoutPageProps) {
   const [paymentOutcome, setPaymentOutcome] =
     useState<MockPaymentOutcome>('aprobado')
-  const { authMode, user } = useAuth()
+  const { user } = useAuth()
   const cart = useCart()
   const productsState = useCartProducts()
-  const apiModeActive =
-    authMode === 'api' ||
-    cart.mode === 'api' ||
-    resolveCatalogDataMode() === 'api'
 
   if (cart.status === 'loading' || productsState.status === 'loading') {
     return <CheckoutLoading />
@@ -45,24 +65,6 @@ export function CheckoutPage({ accreditation }: CheckoutPageProps) {
         <Alert title="No pudimos preparar la revisión" variant="danger">
           Intenta nuevamente antes de continuar al pago simulado.
         </Alert>
-      </div>
-    )
-  }
-
-  if (apiModeActive) {
-    return (
-      <div className="container checkout-page">
-        <header className="checkout-page__header">
-          <span>Checkout no conectado</span>
-          <h1>Revisar y pagar</h1>
-          <p>El carrito API está disponible, pero checkout y pagos todavía no.</p>
-        </header>
-        <Alert title="No se inició ninguna compra" variant="info">
-          Checkout y pagos solo están disponibles en modo demostrativo. No se
-          combinarán una sesión, catálogo o carrito API con una compra mock.
-          Vuelve al carrito; el backend aún no tiene endpoints de checkout.
-        </Alert>
-        <Link to={routePatterns.cart}>Volver al carrito</Link>
       </div>
     )
   }

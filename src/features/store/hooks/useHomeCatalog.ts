@@ -1,6 +1,7 @@
 import type { Categoria, Producto } from '../../../domain'
 import type { AsyncState } from '../../../services'
 import { useCatalogData } from '../../catalog/hooks/useCatalogData'
+import type { CatalogQuery } from '../../catalog/catalog-query'
 
 const FEATURED_PRODUCT_LIMIT = 4
 
@@ -22,7 +23,8 @@ function selectHomeCatalog(
 }
 
 export function useHomeCatalog(): AsyncState<HomeCatalogData> {
-  const catalogState = useCatalogData()
+  const homeQuery: CatalogQuery = { availability: 'all', categoryId: '', page: 1, query: '', sort: 'name-asc' }
+  const catalogState = useCatalogData(homeQuery)
   if (catalogState.status !== 'success') return catalogState
   return {
     status: 'success',

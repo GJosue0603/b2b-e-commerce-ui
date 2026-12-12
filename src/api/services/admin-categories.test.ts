@@ -1,18 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ApiCategory } from '../contracts/catalog'
+import type { ApiCategoryWriteResponse } from '../contracts/catalog'
 import { ApiClient, ApiHttpError } from '../http-client'
 import { createAdminCategoriesService } from './admin-categories'
 
-const category: ApiCategory = {
+const category: ApiCategoryWriteResponse = {
   id: '65f000000000000000000001',
   nombre: 'Audio',
   descripcion: 'Productos de audio',
   activo: true,
-  creadoPor: {
-    id: '65f000000000000000000010',
-    nombre: 'Administradora',
-    rol: 'ADMINISTRADOR',
-  },
+  creadoPor: { id: '65f000000000000000000010', nombre: 'Administradora', rol: 'ADMINISTRADOR' },
   fechaCreacion: '2026-10-01T10:00:00Z',
 }
 

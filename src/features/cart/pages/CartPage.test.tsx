@@ -38,7 +38,10 @@ describe('CartPage', () => {
     expect(screen.getByRole('heading', { name: 'Mouse ergonómico' })).toBeVisible()
     expect(document.body.textContent).toContain('₡61.800')
     expect(screen.queryByText('Ahorro PYME')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Continuar al pago' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Continuar al checkout' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Continuar al checkout' })).toHaveAttribute('href', '/checkout')
+    expect(screen.getByRole('link', { name: 'Seguir comprando' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Seguir comprando' })).toHaveAttribute('href', '/catalogo')
   })
 
   it('muestra subtotal regular, ahorro y total para PYME vigente', async () => {
@@ -80,13 +83,14 @@ describe('CartPage', () => {
     renderBuyerCart()
     await screen.findAllByRole('article')
 
-    await user.click(screen.getAllByRole('button', { name: 'Eliminar' })[0]!)
-    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+    await user.click(screen.getAllByRole('button', { name: /Eliminar .* del carrito/ })[0]!)
+    await user.click(screen.getByRole('button', { name: /Eliminar .* del carrito/ }))
 
     expect(
       await screen.findByRole('heading', { name: 'Tu carrito está vacío' }),
     ).toBeVisible()
-    expect(screen.queryByRole('link', { name: 'Continuar al pago' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Continuar al checkout' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Seguir comprando' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Carrito, 0 productos' })).toBeVisible()
   })
 })

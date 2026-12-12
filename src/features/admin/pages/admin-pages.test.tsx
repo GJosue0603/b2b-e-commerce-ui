@@ -44,12 +44,27 @@ describe('panel administrativo', () => {
     expect(await screen.findByText('Dictamen simulado registrado')).toBeVisible()
   })
 
-  it('muestra el directorio demo de usuarios y marca la condición PYME como simulada', async () => {
+  it('muestra el directorio demo sin datos de acreditación PYME', async () => {
     renderTestApp('/admin/usuarios', 'administrator')
 
     expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeVisible()
     expect(await screen.findByText('diego.pyme@nexotech.demo.test')).toBeVisible()
-    expect(screen.getByText('PYME activa · demo')).toBeVisible()
+    expect(screen.queryByText('PYME activa · demo')).toBeNull()
+    expect(screen.queryByText(/El backend aún no ofrece datos de acreditación/)).toBeNull()
+    expect(screen.getByRole('button', { name: /Filtrar por rol/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /Filtrar por estado/ })).toBeVisible()
+  })
+
+  it('presenta el detalle del usuario con identidad y datos agrupados', async () => {
+    const user = userEvent.setup()
+    renderTestApp('/admin/usuarios', 'administrator')
+    await screen.findByRole('heading', { name: 'Usuarios' })
+    await user.click((await screen.findAllByRole('button', { name: 'Ver detalle' }))[0]!)
+
+    expect(await screen.findByRole('dialog')).toBeVisible()
+    expect(await screen.findByText(/Información de la cuenta y acceso al sistema/)).toBeVisible()
+    expect(screen.getByText('ID de usuario')).toBeVisible()
+    expect(screen.getByText('Teléfono')).toBeVisible()
   })
 
   it('deniega la ruta administrativa de categorías al Vendedor', async () => {

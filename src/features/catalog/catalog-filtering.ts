@@ -42,10 +42,11 @@ export function filterCatalogProducts(
     if (filters.categoryId && product.categoriaId !== filters.categoryId) {
       return false
     }
-    if (filters.availability === 'in-stock' && product.existencias <= 0) {
+    const available = product.disponible ?? (product.existencias ?? 0) > 0
+    if (filters.availability === 'in-stock' && !available) {
       return false
     }
-    if (filters.availability === 'out-of-stock' && product.existencias > 0) {
+    if (filters.availability === 'out-of-stock' && available) {
       return false
     }
 

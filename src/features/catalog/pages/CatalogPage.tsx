@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import type { AcreditacionPyme, Categoria, Producto } from '../../../domain'
+import type { AcreditacionPyme, Categoria, ItemCarrito, Producto } from '../../../domain'
 import { paths } from '../../../app/router/paths'
 import type { CartMutationResult } from '../../cart/state'
 import {
@@ -22,7 +22,7 @@ import {
 } from '../catalog-query'
 import { CatalogFilters } from '../components/CatalogFilters'
 import { CatalogActiveFilters, ProductCard } from '../components'
-import { useCatalogData } from '../hooks/useCatalogData'
+import { useCatalogData, type CatalogData } from '../hooks/useCatalogData'
 import './catalog-page.css'
 
 export interface CatalogPageProps {
@@ -31,13 +31,18 @@ export interface CatalogPageProps {
     product: Producto,
     quantity: number,
   ) => CartMutationResult | Promise<CartMutationResult>
+  readonly cartItems?: readonly ItemCarrito[]
+  readonly onUpdateCartQuantity?: (
+    product: Producto,
+    quantity: number,
+  ) => CartMutationResult | Promise<CartMutationResult>
 }
 
-export function CatalogPage({ accreditation, onAddToCart }: CatalogPageProps) {
+export function CatalogPage({ accreditation, cartItems, onAddToCart, onUpdateCartQuantity }: CatalogPageProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
-  const dataState = useCatalogData()
   const filters = parseCatalogQuery(searchParams)
+  const dataState = useCatalogData(filters)
 
   const updateFilters = (patch: CatalogQueryPatch) => {
     setSearchParams(patchCatalogQuery(searchParams, patch))
@@ -79,7 +84,10 @@ export function CatalogPage({ accreditation, onAddToCart }: CatalogPageProps) {
           onCloseMobileFilters={() => setMobileFiltersOpen(false)}
           onOpenMobileFilters={() => setMobileFiltersOpen(true)}
           onAddToCart={onAddToCart}
+          cartItems={cartItems}
+          onUpdateCartQuantity={onUpdateCartQuantity}
           products={dataState.data.products}
+          serverPage={dataState.data.page}
           searchParams={searchParams}
           setSearchParams={setSearchParams}
           updateFilters={updateFilters}
@@ -98,7 +106,10 @@ interface CatalogContentProps {
   readonly onCloseMobileFilters: () => void
   readonly onOpenMobileFilters: () => void
   readonly onAddToCart?: CatalogPageProps['onAddToCart']
+  readonly cartItems?: CatalogPageProps['cartItems']
+  readonly onUpdateCartQuantity?: CatalogPageProps['onUpdateCartQuantity']
   readonly products: readonly Producto[]
+  readonly serverPage?: CatalogData['page']
   readonly searchParams: URLSearchParams
   readonly setSearchParams: ReturnType<typeof useSearchParams>[1]
   readonly updateFilters: (patch: CatalogQueryPatch) => void
@@ -113,12 +124,20 @@ function CatalogContent({
   onCloseMobileFilters,
   onOpenMobileFilters,
   onAddToCart,
+  cartItems,
+  onUpdateCartQuantity,
   products,
+  serverPage,
   searchParams,
   setSearchParams,
   updateFilters,
 }: CatalogContentProps) {
-  const result = filterCatalogProducts(products, filters, accreditation)
+  const localFilters = serverPage ? { ...filters, categoryId: '', page: 1, query: '' } : filters
+  const localResult = filterCatalogProducts(products, localFilters, accreditation)
+  const hasPageLocalFilters = filters.availability !== 'all' || filters.minimumPrice !== undefined || filters.maximumPrice !== undefined
+  const result = serverPage && !hasPageLocalFilters
+    ? { ...localResult, currentPage: serverPage.current, totalItems: serverPage.totalItems, totalPages: Math.max(1, serverPage.totalPages) }
+    : localResult
   const [pendingProductId, setPendingProductId] = useState<string>()
   const [cartAction, setCartAction] = useState<CartMutationResult>()
   const categoryNames = new Map(
@@ -137,6 +156,25 @@ function CatalogContent({
           reason instanceof Error
             ? reason.message
             : 'No fue posible agregar el producto al carrito.',
+        ok: false,
+      })
+    } finally {
+      setPendingProductId(undefined)
+    }
+  }
+
+  const handleQuantityChange = async (product: Producto, quantity: number) => {
+    if (!onUpdateCartQuantity || pendingProductId) return
+    setCartAction(undefined)
+    setPendingProductId(product.id)
+    try {
+      setCartAction(await onUpdateCartQuantity(product, quantity))
+    } catch (reason) {
+      setCartAction({
+        message:
+          reason instanceof Error
+            ? reason.message
+            : 'No fue posible actualizar la cantidad del carrito.',
         ok: false,
       })
     } finally {
@@ -251,7 +289,10 @@ function CatalogContent({
                   detailPath={paths.productDetail(product.id)}
                   image={{ alt: product.nombre, src: product.imagenUrl }}
                   key={product.id}
+                  onQuantityChange={onUpdateCartQuantity ? (quantity) => void handleQuantityChange(product, quantity) : undefined}
                   product={product}
+                  quantity={cartItems?.find((item) => item.productoId === product.id)?.cantidad}
+                  quantityPending={pendingProductId === product.id}
                 />
               ))}
             </div>

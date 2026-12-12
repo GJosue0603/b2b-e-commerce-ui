@@ -27,13 +27,18 @@ describe('gestión de catálogo del Vendedor', () => {
     const user = userEvent.setup()
     const { router } = renderTestApp('/vendedor/productos/nuevo', 'seller')
 
-    await screen.findByRole('heading', { name: 'Nuevo producto' })
+    await screen.findByRole('dialog')
+    expect(screen.getByRole('heading', { name: 'Nuevo producto' })).toBeVisible()
     await user.type(screen.getByLabelText('Nombre*'), 'Base USB-C Demo')
     await user.selectOptions(screen.getByLabelText('Categoría*'), 'demo-categoria-accesorios-oficina')
     await user.type(screen.getByLabelText('Descripción*'), 'Base creada desde la gestión demostrativa.')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     await user.type(screen.getByLabelText('Precio regular (₡)*'), '25000')
     await user.type(screen.getByLabelText('Precio PYME (₡)*'), '22500')
-    await user.type(screen.getByLabelText('Existencias*'), '8')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByRole('heading', { name: 'Existencias iniciales' })).toBeVisible()
+    await user.type(screen.getByLabelText('Existencias iniciales*'), '8')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     await user.type(screen.getByLabelText('URL o recurso local*'), '/images/demo/base-usb.webp')
     await user.click(screen.getByRole('button', { name: 'Crear producto' }))
 
@@ -41,6 +46,7 @@ describe('gestión de catálogo del Vendedor', () => {
     expect(router.state.location.pathname).toBe('/vendedor/productos')
 
     await router.navigate('/catalogo')
+    await screen.findByRole('heading', { name: 'Catálogo de Tecnología' })
     expect(await screen.findByText('Base USB-C Demo')).toBeVisible()
   })
 
@@ -53,13 +59,159 @@ describe('gestión de catálogo del Vendedor', () => {
     expect(await screen.findByRole('heading', { name: 'No hay productos que coincidan' })).toBeVisible()
   })
 
+  it('edita un producto en un modal por pasos sin abandonar el listado', async () => {
+    const user = userEvent.setup()
+    const { router } = renderTestApp('/vendedor/productos', 'seller')
+
+    await screen.findByText('Teclado mecánico inalámbrico')
+    const firstEditButton = screen.getAllByRole('button', { name: 'Editar' }).at(0)
+    if (!firstEditButton) throw new Error('No se encontró una acción de edición.')
+    await user.click(firstEditButton)
+
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(screen.getByRole('heading', { name: /Editar producto:/ })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Información general' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/vendedor/productos')
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByRole('heading', { name: 'Estructura de precios' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByRole('heading', { name: 'Visibilidad y catálogo' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Atrás' }))
+    expect(screen.getByRole('heading', { name: 'Estructura de precios' })).toBeVisible()
+  })
+
+  it('abre la creación de productos en el mismo listado mediante un modal por pasos', async () => {
+    const user = userEvent.setup()
+    const { router } = renderTestApp('/vendedor/productos', 'seller')
+
+    await screen.findByText('Teclado mecánico inalámbrico')
+    await user.click(screen.getByRole('button', { name: 'Nuevo producto' }))
+
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Nuevo producto' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Información general' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/vendedor/productos')
+  })
+
   it('mantiene la supervisión administrativa en modo lectura', async () => {
     renderTestApp('/admin/productos', 'administrator')
 
     await screen.findByRole('heading', { name: 'Supervisión de productos' })
-    expect(screen.queryByRole('button', { name: 'Nuevo producto' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Nuevo producto' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Supervisión de productos' }).parentElement?.parentElement).toContainElement(screen.getByRole('button', { name: 'Nuevo producto' }))
     expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Desactivar' })).toBeNull()
+  })
+
+  it('abre y cierra el asistente de creación desde supervisión administrativa', async () => {
+    const user = userEvent.setup()
+    renderTestApp('/admin/productos', 'administrator')
+    await screen.findByRole('heading', { name: 'Supervisión de productos' })
+    await user.click(screen.getByRole('button', { name: 'Nuevo producto' }))
+    expect(await screen.findByRole('dialog')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Información general' })).toBeVisible()
+    await user.type(screen.getByLabelText('Nombre*'), 'Producto administrativo')
+    await user.selectOptions(screen.getByLabelText('Categoría*'), 'demo-categoria-accesorios-oficina')
+    await user.type(screen.getByLabelText('Descripción*'), 'Descripción para la prueba')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByRole('heading', { name: 'Estructura de precios' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Cerrar diálogo' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('envía el contrato exacto en API y asocia imágenes al ID creado', async () => {
+    const user = userEvent.setup()
+    vi.stubEnv('VITE_API_BASE_URL', '/v1')
+    vi.stubEnv('VITE_CATALOG_DATA_MODE', 'api')
+    vi.stubEnv('VITE_AUTH_MODE', 'demo')
+    vi.stubEnv('VITE_CART_DATA_MODE', 'demo')
+    const category = { id: '507f1f77bcf86cd799439012', nombre: 'Accesorios API', descripcion: 'Activa' }
+    const calls: Array<{ path: string; init?: RequestInit }> = []
+    let imageAttempts = 0
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const path = new URL(String(input), 'http://localhost').pathname
+      calls.push({ path, init })
+      if (path === '/v1/categorias') return new Response(JSON.stringify({ cantidadTotalDeItems: 1, items: [category], numeroDePagina: 1, cantidadPorPagina: 100, totalDePaginas: 1 }), { headers: { 'Content-Type': 'application/json' } })
+      if (path === '/v1/productos' && init?.method === 'POST') return new Response(JSON.stringify({ id: '507f1f77bcf86cd799439099' }), { status: 201, headers: { 'Content-Type': 'application/json' } })
+      if (path.endsWith('/imagenes')) {
+        imageAttempts += 1
+        if (imageAttempts === 1) return new Response('Error', { status: 500 })
+        return new Response('[]', { headers: { 'Content-Type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ cantidadTotalDeItems: 0, items: [], numeroDePagina: 1, cantidadPorPagina: 8, totalDePaginas: 0 }), { headers: { 'Content-Type': 'application/json' } })
+    })
+    renderTestApp('/admin/productos', 'administrator')
+    await screen.findByRole('heading', { name: 'Supervisión de productos' })
+    await user.click(screen.getByRole('button', { name: 'Nuevo producto' }))
+    await screen.findByRole('option', { name: 'Accesorios API' })
+    await user.type(screen.getByLabelText('Nombre*'), 'Soporte API')
+    await user.selectOptions(screen.getByLabelText('Categoría*'), category.id)
+    await user.type(screen.getByLabelText('Descripción*'), 'Soporte para equipos')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.type(screen.getByLabelText('Precio regular (₡)*'), '12000')
+    await user.type(screen.getByLabelText('Precio PYME (₡)*'), '10000')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByRole('heading', { name: 'Existencias iniciales' })).toBeVisible()
+    await user.type(screen.getByLabelText('Existencias iniciales*'), '4')
+    await user.keyboard('{Enter}')
+    expect(calls.filter(({ path, init }) => path === '/v1/productos' && init?.method === 'POST')).toHaveLength(0)
+    expect(screen.getByRole('heading', { name: 'Existencias iniciales' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    const image = new File(['imagen'], 'soporte.webp', { type: 'image/webp' })
+    expect(screen.getByRole('button', { name: 'Crear producto' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Seleccionar imágenes' }))
+    await user.upload(screen.getByLabelText('Archivos de imagen del producto'), image)
+    expect(screen.getByText(/soporte.webp/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Crear producto' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Crear producto' }))
+    expect(await screen.findByText(/El producto se creó, pero las imágenes quedaron pendientes/)).toBeVisible()
+    expect(screen.queryByText('El producto se creó correctamente.')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Crear producto' }))
+    expect(await screen.findByText('El producto se creó correctamente.')).toBeVisible()
+    expect(calls.filter(({ path, init }) => path === '/v1/productos' && init?.method === 'POST')).toHaveLength(1)
+    const createCall = calls.find(({ path, init }) => path === '/v1/productos' && init?.method === 'POST')
+    expect(JSON.parse(String(createCall?.init?.body))).toEqual({
+      categoriaId: category.id,
+      descripcion: 'Soporte para equipos',
+      existencias: 4,
+      nombre: 'Soporte API',
+      precioPyme: 10000,
+      precioRegular: 12000,
+    })
+    const imageCall = calls.find(({ path }) => path.endsWith('/imagenes'))
+    expect(imageCall?.path).toBe('/v1/productos/507f1f77bcf86cd799439099/imagenes')
+    expect(imageCall?.init?.body).toBeInstanceOf(FormData)
+    expect((imageCall?.init?.body as FormData).getAll('imagenes')).toHaveLength(1)
+    expect((imageCall?.init?.headers as Headers).get('Content-Type')).toBeNull()
+    expect(fetcher).toHaveBeenCalled()
+  })
+
+  it('mantiene bloqueada la creación si falla la carga de categorías y permite reintentar', async () => {
+    const user = userEvent.setup()
+    vi.stubEnv('VITE_API_BASE_URL', '/v1')
+    vi.stubEnv('VITE_CATALOG_DATA_MODE', 'api')
+    vi.stubEnv('VITE_AUTH_MODE', 'demo')
+    vi.stubEnv('VITE_CART_DATA_MODE', 'demo')
+    let categoryAttempts = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = new URL(String(input), 'http://localhost').pathname
+      if (path === '/v1/categorias') {
+        categoryAttempts += 1
+        if (categoryAttempts === 2) return new Response('Error', { status: 503 })
+        return new Response(JSON.stringify({ cantidadTotalDeItems: 1, items: [{ id: '507f1f77bcf86cd799439012', nombre: 'Accesorios API', descripcion: 'Activa' }], numeroDePagina: 1, cantidadPorPagina: 100, totalDePaginas: 1 }), { headers: { 'Content-Type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ cantidadTotalDeItems: 0, items: [], numeroDePagina: 1, cantidadPorPagina: 8, totalDePaginas: 0 }), { headers: { 'Content-Type': 'application/json' } })
+    })
+    renderTestApp('/admin/productos', 'administrator')
+    await screen.findByRole('heading', { name: 'Supervisión de productos' })
+    await user.click(screen.getByRole('button', { name: 'Nuevo producto' }))
+    expect(await screen.findByText('No se pudieron cargar las categorías')).toBeVisible()
+    expect(screen.getByLabelText('Categoría*')).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Reintentar carga de categorías' }))
+    expect(await screen.findByRole('option', { name: 'Accesorios API' })).toBeVisible()
+    expect(screen.getByLabelText('Categoría*')).toBeEnabled()
+    expect(categoryAttempts).toBe(3)
   })
 
   it('reserva la gestión de categorías al área administrativa', async () => {
@@ -69,7 +221,8 @@ describe('gestión de catálogo del Vendedor', () => {
     expect(screen.getByRole('button', { name: 'Nueva categoría' })).toBeVisible()
   })
 
-  it('usa la lista pública de productos en API y bloquea mutaciones sin endpoint', async () => {
+  it('usa la lista gestionada de productos en API y habilita las mutaciones existentes', async () => {
+    const user = userEvent.setup()
     vi.stubEnv('VITE_API_BASE_URL', '/v1')
     vi.stubEnv('VITE_CATALOG_DATA_MODE', 'api')
     vi.stubEnv('VITE_AUTH_MODE', 'demo')
@@ -79,26 +232,17 @@ describe('gestión de catálogo del Vendedor', () => {
       id: '507f1f77bcf86cd799439012',
       nombre: 'Categoría académica API',
       descripcion: 'Categoría devuelta por la API',
-      activo: true,
-      creadoPor: {
-        id: '507f1f77bcf86cd799439013',
-        nombre: 'Usuario de prueba',
-        rol: 'ADMINISTRADOR',
-      },
-      fechaCreacion: '2026-01-01T00:00:00Z',
     }
     const product = {
       id: '507f1f77bcf86cd799439011',
       nombre: 'Producto académico API',
       descripcion: 'Producto devuelto por la API',
       categoria: category,
-      precioRegular: 10000,
-      precioPyme: 9000,
+      precioAplicable: 10000,
       existencias: 3,
-      imagenUrl: '/images/api/producto.jpg',
+      disponible: true,
+      imagenes: [{ id: '507f1f77bcf86cd799439014', url: '/images/api/producto.jpg' }],
       activo: true,
-      creadoPor: category.creadoPor,
-      fechaCreacion: '2026-01-01T00:00:00Z',
     }
     const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(
       async (input) => {
@@ -120,22 +264,32 @@ describe('gestión de catálogo del Vendedor', () => {
 
     expect(await screen.findByText('Producto académico API')).toBeVisible()
     expect(screen.queryByText('Teclado mecánico inalámbrico')).toBeNull()
-    expect(screen.getByText(/Catálogo API en modo de solo lectura/)).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Nuevo producto' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Desactivar' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Nuevo producto' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Editar' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Desactivar' })).toBeVisible()
+    expect(screen.getAllByText('—')).toHaveLength(2)
     expect(
       fetcher.mock.calls.some(
         ([input]) =>
-          new URL(String(input), 'http://localhost').pathname ===
-          '/v1/productos',
+          new URL(String(input), 'http://localhost').searchParams.get('gestion') === 'true',
       ),
     ).toBe(true)
 
-    await router.navigate('/vendedor/productos/nuevo')
-    expect(
-      await screen.findByText(/Edición de productos no disponible en la API/),
-    ).toBeVisible()
-    expect(screen.queryByLabelText('Nombre*')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByRole('img', { name: 'Imagen actual' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Retirar' })).toBeVisible()
+    const saveButton = screen.getByRole('button', { name: 'Guardar cambios' })
+    expect(saveButton).toBeDisabled()
+    await user.click(saveButton)
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+
+    await router.navigate('/vendedor/productos')
+    await user.click(screen.getByRole('button', { name: 'Nuevo producto' }))
+    expect(await screen.findByRole('heading', { name: 'Nuevo producto' })).toBeVisible()
+    expect(screen.getByLabelText('Nombre*')).toBeVisible()
+    expect(await screen.findByRole('option', { name: 'Categoría académica API' })).toBeVisible()
   })
 })

@@ -2,9 +2,10 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { AcreditacionPyme, SolicitudPyme } from '../../../domain'
 import { useAppServices } from '../../../app/services'
-import { Alert, Button, Notification, Skeleton } from '../../../shared/ui'
-import { Badge, Modal, TablePagination } from '../../../shared/ui'
+import { Alert, Badge, Button, DataTable, DropdownSelect, EmptyState, Modal, Notification, Skeleton, TablePagination, TextField, type DataTableColumn } from '../../../shared/ui'
 import { pymeApi, type ApiPage, type ApiPymeRequest } from '../../../api/services'
+import type { ApiPymeRequestStatus } from '../../../api/services/pyme/contracts'
+import { ApiHttpError } from '../../../api/http-client'
 import type { AsyncState } from '../../../services'
 import type { DemoScenarioId } from '../../../services'
 import { useAuth } from '../../auth/state'
@@ -24,6 +25,7 @@ interface AccreditationData {
 }
 
 type PreviewStatus = Exclude<AccreditationDisplayStatus, 'none'>
+const API_REQUEST_PAGE_SIZE = 25
 
 const previewOptions = [
   { id: 'pending', label: 'Pendiente', scenarioId: 'buyer-pyme-pending' },
@@ -105,7 +107,7 @@ export function AccreditationStatusPage() {
   return (
     <div className="container accreditation-page accreditation-status-page">
       <header className="accreditation-page__header">
-        <h1>Mi acreditación PYME o MicroPYME</h1>
+          <h1 className="accreditation-status-page__title">Mi acreditación PYME o MicroPYME</h1>
         <p>
           Consulta por separado el trámite administrativo y la vigencia del
           beneficio comercial.
@@ -139,8 +141,11 @@ export function AccreditationStatusPage() {
 const apiStatusVariants = { Aprobada: 'success', Pendiente: 'warning', Rechazada: 'danger' } as const
 
 function ApiAccreditationStatusPage() {
+  const { signOut } = useAuth()
   const createFormId = useId()
   const [page, setPage] = useState(1)
+  const [statusFilter, setStatusFilter] = useState<ApiPymeRequestStatus | ''>('')
+  const [query, setQuery] = useState('')
   const [reload, setReload] = useState(0)
   const [result, setResult] = useState<ApiPage<ApiPymeRequest>>()
   const [selectedId, setSelectedId] = useState<string>()
@@ -149,6 +154,8 @@ function ApiAccreditationStatusPage() {
   const [error, setError] = useState('')
   const apiRequest = useCreatePymeRequest(() => {
     setCreateOpen(false)
+    setStatusFilter('')
+    setQuery('')
     setPage(1)
     setReload((value) => value + 1)
   })
@@ -160,10 +167,18 @@ function ApiAccreditationStatusPage() {
       setLoading(true)
       setError('')
       try {
-        const response = await pymeApi.list({ mias: true, numeroDePagina: page, cantidadPorPagina: 10 }, signal)
+        const response = await pymeApi.list({
+          mias: true,
+          ...(statusFilter ? { estado: statusFilter } : {}),
+          numeroDePagina: page,
+          cantidadPorPagina: API_REQUEST_PAGE_SIZE,
+        }, signal)
         if (!signal.aborted) setResult(response)
       } catch (reason) {
-        if (!signal.aborted) setError(getPymeErrorMessage(reason, 'No fue posible consultar tus solicitudes.'))
+        if (!signal.aborted) {
+          if (reason instanceof ApiHttpError && reason.status === 401) await signOut()
+          setError(getPymeErrorMessage(reason, 'No fue posible consultar tus solicitudes.'))
+        }
       } finally {
         if (!signal.aborted) setLoading(false)
       }
@@ -174,31 +189,58 @@ function ApiAccreditationStatusPage() {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [page, reload])
+  }, [page, reload, signOut, statusFilter])
+
+  const normalizeSearch = (value: string) => value.trim().toLocaleLowerCase('es').normalize('NFD').replace(/\p{M}/gu, '')
+  const normalizedQuery = normalizeSearch(query)
+  const visibleRequests = (result?.items ?? []).filter((request) =>
+    !normalizedQuery || [request.id, request.nombreEmpresa, request.identificacionEmpresa]
+      .some((value) => value && normalizeSearch(value).includes(normalizedQuery)),
+  )
+  const requestColumns: readonly DataTableColumn<ApiPymeRequest>[] = [
+    { id: 'case', header: 'Expediente', render: (request) => request.id ?? 'Desconocido' },
+    { id: 'company', header: 'Empresa', render: (request) => <><strong>{request.nombreEmpresa}</strong><small>{request.identificacionEmpresa}</small></> },
+    { id: 'date', header: 'Fecha de creación', render: (request) => formatApiRequestDate(request.fechaCreacion) },
+    { id: 'status', header: 'Estado', render: (request) => <><Badge variant={apiStatusVariants[request.estado]}>{request.estado}</Badge>{request.estado === 'Rechazada' && request.motivoRechazo && <small>{request.motivoRechazo}</small>}</> },
+    { id: 'actions', header: 'Acciones', align: 'right', render: (request) => request.id ? <Button aria-haspopup="dialog" onClick={() => setSelectedId(request.id ?? undefined)} size="sm" variant="secondary">Ver detalle</Button> : '—' },
+  ]
 
   return (
     <div className="container accreditation-page accreditation-status-page">
       <header className="accreditation-page__header accreditation-status-page__header">
         <div>
-          <h1>Mis solicitudes de acreditación PYME</h1>
+          <h1 className="accreditation-status-page__title">Mi acreditación PYME</h1>
           <p>Consulta el estado administrativo y la constancia enviada.</p>
         </div>
         <Button aria-haspopup="dialog" onClick={() => setCreateOpen(true)}>
           Crear solicitud
         </Button>
       </header>
+      <div className="accreditation-status-toolbar">
+        <TextField label="Buscar en esta página" onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Expediente, empresa o identificación" type="search" value={query} />
+        <DropdownSelect<ApiPymeRequestStatus | ''>
+          label="Estado de solicitud"
+          onChange={(value) => { setStatusFilter(value); setPage(1) }}
+          options={[
+            { label: 'Todos los estados', value: '' },
+            { label: 'Pendiente', value: 'Pendiente' },
+            { label: 'Aprobada', value: 'Aprobada' },
+            { label: 'Rechazada', value: 'Rechazada' },
+          ]}
+          value={statusFilter}
+        />
+      </div>
       {error && <Alert title="No pudimos completar la consulta" variant="danger"><p>{error}</p><Button onClick={() => setReload((value) => value + 1)} size="sm" variant="secondary">Reintentar</Button></Alert>}
       {loading && <Skeleton label="Consultando solicitudes" lines={5} />}
-      {!loading && result && result.items.length === 0 && <Alert title="Sin solicitudes">Todavía no tienes solicitudes de acreditación registradas.</Alert>}
-      {!loading && result && result.items.length > 0 && (
+      {!loading && result && result.items.length === 0 && <EmptyState description={statusFilter ? `No tienes solicitudes con estado ${statusFilter}.` : 'Todavía no tienes solicitudes de acreditación registradas.'} title="Sin solicitudes" />}
+      {!loading && result && result.items.length > 0 && visibleRequests.length === 0 && <EmptyState description="Prueba con otro expediente, empresa o identificación; la búsqueda revisa esta página." title="No hay solicitudes que coincidan" />}
+      {!loading && result && visibleRequests.length > 0 && (
         <section className="accreditation-history" aria-labelledby="api-history-title">
           <h2 id="api-history-title">Historial de solicitudes</h2>
-          <div className="accreditation-history__scroll"><table><thead><tr><th>Expediente</th><th>Empresa</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-            {result.items.map((request) => request.id && <tr key={request.id}><td>{request.id}</td><td>{request.nombreEmpresa}</td><td><Badge variant={apiStatusVariants[request.estado]}>{request.estado}</Badge>{request.estado === 'Rechazada' && request.motivoRechazo && <small>{request.motivoRechazo}</small>}</td><td><Button aria-haspopup="dialog" onClick={() => setSelectedId(request.id ?? undefined)} size="sm" variant="secondary">Ver detalle</Button></td></tr>)}
-          </tbody></table></div>
-          <TablePagination currentPage={result.numeroDePagina} disabled={loading} itemLabel="solicitudes" label="Paginación del historial" onPageChange={setPage} pageSize={result.cantidadPorPagina} totalItems={result.cantidadTotalDeItems} totalPages={result.totalDePaginas} />
+          <DataTable caption="Historial de mis solicitudes PYME" columns={requestColumns} getRowKey={(request) => request.id ?? `${request.nombreEmpresa}-${request.fechaCreacion}`} rows={visibleRequests} />
         </section>
       )}
+      {!loading && result && result.cantidadTotalDeItems > 0 && <TablePagination currentPage={result.numeroDePagina} disabled={loading} itemLabel="solicitudes" label="Paginación del historial" onPageChange={setPage} pageSize={result.cantidadPorPagina} totalItems={result.cantidadTotalDeItems} totalPages={result.totalDePaginas} />}
       <Modal
         className="accreditation-request-modal accreditation-create-modal"
         closeLabel="Cerrar formulario"
@@ -233,6 +275,12 @@ function ApiAccreditationStatusPage() {
       </Modal>
     </div>
   )
+}
+
+function formatApiRequestDate(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Fecha desconocida'
+  return new Intl.DateTimeFormat('es-CR', { dateStyle: 'medium' }).format(date)
 }
 
 function AccreditationContent({

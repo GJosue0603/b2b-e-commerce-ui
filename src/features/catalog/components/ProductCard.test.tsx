@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
@@ -149,14 +149,53 @@ describe('ProductCard y StockBadge', () => {
   it('usa imagen y CTA de detalle recibidos por props', () => {
     renderCard()
 
-    expect(screen.getByRole('img', { name: 'Vista del producto' })).toHaveAttribute(
+    expect(document.querySelector('.product-card__media img')).toHaveAttribute(
       'src',
       '/imagen-personalizada.webp',
     )
-    expect(screen.getByRole('link', { name: 'Ver detalle' })).toHaveAttribute(
+    expect(document.querySelector('.product-card__media img')).toHaveAttribute('alt', '')
+    expect(screen.getByRole('link', { name: 'Ver detalles de Producto de prueba' })).toHaveAttribute(
       'href',
       '/producto/prueba',
     )
+  })
+
+  it('muestra un ícono de producto cuando falta la imagen o su URL falla', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <ProductCard cta={{ kind: 'detail', label: 'Ver detalle', to: '/producto/prueba' }} image={{ alt: product.nombre, src: '' }} product={product} />
+      </MemoryRouter>,
+    )
+    expect(document.querySelector('.product-card__fallback svg')).toBeInTheDocument()
+    expect(screen.queryByRole('img')).toBeNull()
+
+    rerender(
+      <MemoryRouter>
+        <ProductCard cta={{ kind: 'detail', label: 'Ver detalle', to: '/producto/prueba' }} image={{ alt: product.nombre, src: '/imagen-rota.jpg' }} product={product} />
+      </MemoryRouter>,
+    )
+    fireEvent.error(document.querySelector('.product-card__media img')!)
+    expect(document.querySelector('.product-card__fallback svg')).toBeInTheDocument()
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it('ofrece ver el detalle y agregar al carrito como acciones independientes', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    renderCard({
+      cta: { kind: 'add-to-cart', label: 'Agregar al carrito', onClick },
+      detailPath: '/producto/producto-prueba',
+    })
+
+    const detailLink = screen.getByRole('link', {
+      name: 'Ver detalles de Producto de prueba',
+    })
+    expect(detailLink).toHaveAttribute('href', '/producto/producto-prueba')
+    expect(screen.getByRole('button', { name: 'Agregar al carrito' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Agregar al carrito' }))
+    expect(onClick).toHaveBeenCalledOnce()
+    expect(detailLink).toHaveAttribute('href', '/producto/producto-prueba')
   })
 
   it('integra el precio PYME cuando recibe acreditación activa y vigente', () => {
@@ -188,6 +227,16 @@ describe('ProductCard y StockBadge', () => {
     expect(screen.getByText('Agotado')).toBeVisible()
     await user.click(addButton)
     expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('usa disponibilidad API cuando el catálogo no expone existencias exactas', () => {
+    renderCard({
+      cta: { kind: 'add-to-cart', label: 'Añadir al carrito', onClick: vi.fn() },
+      product: { ...product, disponible: true, existencias: 0, existenciasExactas: false },
+    })
+
+    expect(screen.getByText('Disponible')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Añadir al carrito' })).toBeEnabled()
   })
 
   it('distingue inventario bajo del disponible', () => {

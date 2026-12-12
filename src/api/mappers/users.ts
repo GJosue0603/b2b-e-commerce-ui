@@ -24,10 +24,15 @@ export function mapApiUser(user: ApiUser): Usuario {
     id: user.id,
     nombre: user.nombre,
     apellidos: [user.apellido1, user.apellido2].filter(Boolean).join(' '),
+    apellido1: user.apellido1,
+    apellido2: user.apellido2,
     correo: user.correo,
     telefono: user.telefono,
     rol: role,
     activo: user.activo,
     fechaCreacion: user.fechaCreacion,
+    ...(user.fechaModificacion !== undefined
+      ? { fechaModificacion: user.fechaModificacion }
+      : {}),
   }
 }

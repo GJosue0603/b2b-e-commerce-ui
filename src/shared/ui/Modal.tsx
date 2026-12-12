@@ -49,7 +49,16 @@ export function Modal({
 
     if (open) {
       if (!dialog.open) dialog.showModal()
-      return registerModal?.(dialog)
+      const previousBodyOverflow = document.body.style.overflow
+      const previousDocumentOverflow = document.documentElement.style.overflow
+      document.body.style.overflow = 'hidden'
+      document.documentElement.style.overflow = 'hidden'
+      const unregisterModal = registerModal?.(dialog)
+      return () => {
+        document.body.style.overflow = previousBodyOverflow
+        document.documentElement.style.overflow = previousDocumentOverflow
+        unregisterModal?.()
+      }
     }
     if (dialog.open) dialog.close()
   }, [open, registerModal])

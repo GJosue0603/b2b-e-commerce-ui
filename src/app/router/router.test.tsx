@@ -55,7 +55,7 @@ const routeCases = [
   ['/acreditacion/solicitar', 'Solicitar acreditación PYME o MicroPYME', 'buyer-regular'],
   ['/acreditacion/estado', 'Mi acreditación PYME o MicroPYME', 'buyer-regular'],
   ['/vendedor/productos', 'Productos e inventario', 'seller'],
-  ['/vendedor/productos/nuevo', 'Nuevo producto', 'seller'],
+  ['/vendedor/productos/nuevo', 'Productos e inventario', 'seller'],
   ['/vendedor/productos/demo-producto-teclado-mecanico/editar', 'Editar: Teclado mecánico inalámbrico', 'seller'],
   ['/vendedor/reportes', 'Análisis de ventas', 'seller'],
   ['/admin/acreditaciones', 'Solicitudes PYME', 'administrator'],
@@ -74,6 +74,12 @@ describe('mapa de rutas', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: title }),
     ).toBeVisible()
+  })
+
+  it('abre el formulario de creación como modal desde su ruta', async () => {
+    renderRoute('/vendedor/productos/nuevo', 'seller')
+
+    expect(await screen.findByRole('dialog', { name: 'Nuevo producto' })).toBeVisible()
   })
 
   it('redirige las raíces internas a la primera opción permitida', async () => {

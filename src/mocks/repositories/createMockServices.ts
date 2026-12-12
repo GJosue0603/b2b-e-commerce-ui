@@ -255,8 +255,10 @@ export function createMockServices(
         }
         registeredBuyerSequence += 1
         const buyer: Usuario = {
-          ...input,
+          nombre: input.nombre,
+          apellidos: [input.apellido1, input.apellido2].filter(Boolean).join(' '),
           correo: normalizedEmail,
+          telefono: input.telefono,
           id: `demo-usuario-registrado-${registeredBuyerSequence}`,
           rol: 'comprador',
           activo: true,
@@ -303,7 +305,11 @@ export function createMockServices(
         }
         const updated: Usuario = {
           ...current,
-          ...input,
+          nombre: input.nombre,
+          apellido1: input.apellido1,
+          apellido2: input.apellido2,
+          apellidos: [input.apellido1, input.apellido2].filter(Boolean).join(' '),
+          telefono: input.telefono,
           correo: normalizedEmail,
         }
         userStore = userStore.map((user) => (user.id === id ? updated : user))

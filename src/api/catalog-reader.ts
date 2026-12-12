@@ -32,7 +32,7 @@ export function createApiCatalogReader(): CatalogReader {
         const category = await categoriesApi.getCategoryById(id, options)
         if (!category) return null
         const mapped = mapApiCategory(category)
-        return mapped.activo ? mapped : null
+        return mapped.activo === false ? null : mapped
       } catch (reason) {
         if (reason instanceof ApiHttpError && reason.status === 404) return null
         throw reason
@@ -43,8 +43,7 @@ export function createApiCatalogReader(): CatalogReader {
       try {
         const product = await catalogApi.getProductById(id, options)
         if (!product) return null
-        const mapped = mapApiProduct(product)
-        return mapped.activo && product.categoria?.activo ? mapped : null
+        return mapApiProduct(product)
       } catch (reason) {
         if (reason instanceof ApiHttpError && reason.status === 404) return null
         throw reason
@@ -56,14 +55,12 @@ export function createApiCatalogReader(): CatalogReader {
         { activo: true },
         options?.signal,
       )
-      return categories.map(mapApiCategory).filter((category) => category.activo)
+      return categories.map(mapApiCategory)
     },
 
     async listProducts(options) {
       const products = await loadProducts({ activo: true }, options?.signal)
-      return products
-        .filter((product) => product.activo && product.categoria?.activo)
-        .map(mapApiProduct)
+      return products.map(mapApiProduct)
     },
   }
 }

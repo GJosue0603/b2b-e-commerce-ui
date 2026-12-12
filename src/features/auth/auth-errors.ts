@@ -58,6 +58,9 @@ export function getAuthErrorMessage(
   mode: AuthMode,
 ): string {
   if (reason instanceof ApiHttpError) {
+    if (operation === 'register' && reason.status === 400) {
+      return bodyMessage(reason.body) ?? statusMessages.register[400]!
+    }
     return (
       statusMessages[operation][reason.status] ??
       bodyMessage(reason.body) ??

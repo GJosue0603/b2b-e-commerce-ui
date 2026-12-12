@@ -5,6 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_CATALOG_DATA_MODE?: string
   readonly VITE_AUTH_MODE?: string
   readonly VITE_CART_DATA_MODE?: string
+  readonly VITE_PAYPAL_RETURN_CONFIGURED?: string
 }
 
 interface ImportMeta {

@@ -268,3 +268,56 @@
     font-size: 1.5rem;
   }
 }
+
+@media (min-width: 48.01rem) and (max-height: 52rem) {
+  .auth-shell__header > div,
+  .auth-shell__footer > div {
+    min-height: 3rem;
+  }
+
+  .auth-shell:not(.auth-shell--register) .auth-layout {
+    gap: var(--space-2);
+    padding-block: 0.5rem;
+  }
+
+  .auth-shell:not(.auth-shell--register) .auth-layout__form,
+  .auth-shell:not(.auth-shell--register) .auth-layout__benefits {
+    padding: var(--space-2);
+  }
+
+  .auth-shell:not(.auth-shell--register) .auth-page,
+  .auth-shell:not(.auth-shell--register) .auth-form {
+    gap: var(--space-1);
+  }
+
+  .auth-shell--register .auth-layout {
+    gap: var(--space-2);
+    padding-block: 0.5rem;
+  }
+
+  .auth-shell--register .auth-layout__form,
+  .auth-shell--register .auth-layout__benefits {
+    padding: var(--space-2);
+  }
+
+  .auth-shell--register .auth-page {
+    gap: var(--space-1);
+  }
+
+  .auth-shell--register .auth-form {
+    gap: 0.625rem;
+  }
+
+  .auth-shell--register .auth-layout__benefit-list {
+    gap: 0.375rem;
+    margin-block: var(--space-1);
+  }
+
+  .auth-shell--register .auth-layout__benefit-list li {
+    padding: var(--space-1);
+  }
+
+  .auth-shell--register .auth-layout__note {
+    padding: var(--space-1);
+  }
+}

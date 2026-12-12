@@ -1,13 +1,15 @@
 import { useAuth } from '../../auth/state'
 import { ProfileForm } from '../components'
 import { getRoleLabel } from '../../../shared/navigation'
-import { Alert, Badge } from '../../../shared/ui'
+import { Alert, Badge, Button, Skeleton } from '../../../shared/ui'
 import { hasCompleteAuthProfile } from '../../auth/state/auth-context'
 import './account-page.css'
 
 export function DashboardAccountPage() {
-  const { actionStatus, updateProfile, user } = useAuth()
+  const { actionStatus, authMode, profileError, profileStatus, reloadProfile, updateProfile, user } = useAuth()
   if (!user || user.rol === 'comprador') return null
+  if (profileStatus === 'loading') return <div className="container account-page dashboard-account-page"><header className="account-page__header"><div><h1 className="dashboard-page-title">Mi cuenta</h1><p>Cargando tus datos personales y de contacto.</p></div></header><Skeleton height="12rem" /></div>
+  if (profileStatus === 'error') return <div className="container account-page dashboard-account-page"><header className="account-page__header"><div><h1 className="dashboard-page-title">Mi cuenta</h1><p>No pudimos cargar los datos de tu perfil.</p></div></header><Alert title="Perfil no disponible" variant="danger">{profileError ?? 'No se pudo consultar el perfil.'}<Button onClick={reloadProfile} size="sm" type="button" variant="secondary">Reintentar</Button></Alert></div>
   if (!hasCompleteAuthProfile(user)) {
     return (
       <div className="container account-page dashboard-account-page">
@@ -17,10 +19,7 @@ export function DashboardAccountPage() {
             <p>Consulta tus datos personales y de contacto.</p>
           </div>
         </header>
-        <Alert title="Perfil no disponible" variant="info">
-          La sesión de la API solo incluye identidad y rol. El backend todavía
-          no ofrece un endpoint para consultar los datos completos del perfil.
-        </Alert>
+        <Alert title="Perfil incompleto" variant="warning">No se recibieron todos los datos personales para mostrar el formulario.</Alert>
       </div>
     )
   }
@@ -40,6 +39,7 @@ export function DashboardAccountPage() {
         <section className="account-card" aria-labelledby="profile-title">
           <h2 id="profile-title">Datos Personales y de Contacto</h2>
           <ProfileForm
+            emailReadOnly={authMode === 'api'}
             key={user.id}
             loading={actionStatus === 'loading'}
             onSave={updateProfile}

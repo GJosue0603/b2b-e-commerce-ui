@@ -38,9 +38,19 @@
 }
 
 .product-card__fallback {
+  display: grid;
+  width: clamp(4rem, 10vw, 6rem);
+  aspect-ratio: 1;
+  place-items: center;
   color: color-mix(in srgb, var(--color-primary) 45%, var(--color-surface));
-  font-size: clamp(4rem, 10vw, 7rem);
-  font-weight: 800;
+}
+
+.product-card__fallback svg {
+  width: 100%;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
 }
 
 .product-card__body {
@@ -119,22 +129,92 @@
   color: var(--color-accent);
 }
 
-.product-card__cta {
+.product-card__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: var(--space-1);
   width: 100%;
   margin-block-start: var(--space-2);
 }
 
-a.product-card__cta {
-  padding: 0.625rem;
+.product-card__action {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.375rem;
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
   font-size: 0.8125rem;
   font-weight: 700;
   text-align: center;
   text-decoration: none;
 }
 
-.product-card .ui-button.product-card__cta {
+.product-card__action--view {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.product-card__action--view:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.product-card__action--view svg {
+  width: 1.125rem;
+  flex: 0 0 auto;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.product-card .ui-button.product-card__action--add {
+  width: 100%;
   min-height: 2.5rem;
-  padding-block: 0.5rem;
+  padding: 0.5rem 0.375rem;
+  font-size: 0.8125rem;
+}
+
+.product-card__quantity {
+  display: grid;
+  min-width: 0;
+  min-height: 2.5rem;
+  grid-template-columns: minmax(1.75rem, 1fr) minmax(1.5rem, auto) minmax(1.75rem, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.product-card__quantity button {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.product-card__quantity button:disabled {
+  color: color-mix(in srgb, var(--color-text) 35%, transparent);
+}
+
+.product-card__quantity output {
+  display: grid;
+  min-width: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-inline: 1px solid var(--color-border);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+@media (max-width: 360px) {
+  .product-card__actions {
+    grid-template-columns: 1fr;
+  }
 }

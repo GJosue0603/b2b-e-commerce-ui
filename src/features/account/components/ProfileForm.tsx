@@ -2,27 +2,33 @@ import { useState, type FormEvent } from 'react'
 import type { Usuario } from '../../../domain'
 import type { BuyerProfileInput } from '../../../services'
 import { Button, Notification, TextField } from '../../../shared/ui'
+import { hasCompleteAuthProfile, type AuthResult } from '../../auth/state/auth-context'
 import { validateBuyerProfile } from '../../auth/validation'
 
 export interface ProfileFormProps {
+  readonly emailReadOnly?: boolean
   readonly loading?: boolean
-  readonly onSave: (input: BuyerProfileInput) => Promise<{
-    readonly message: string
-    readonly ok: boolean
-  }>
+  readonly onSave: (input: BuyerProfileInput) => Promise<AuthResult>
   readonly user: Usuario
 }
 
+function splitApellidos(apellidos: string): { apellido1: string; apellido2: string } {
+  const [apellido1 = '', ...rest] = apellidos.trim().split(/\s+/)
+  return { apellido1, apellido2: rest.join(' ') }
+}
+
 function profileFromUser(user: Usuario): BuyerProfileInput {
+  const separated = splitApellidos(user.apellidos)
   return {
-    apellidos: user.apellidos,
+    apellido1: user.apellido1 ?? separated.apellido1,
+    apellido2: user.apellido2 ?? separated.apellido2,
     correo: user.correo,
     nombre: user.nombre,
     telefono: user.telefono,
   }
 }
 
-export function ProfileForm({ loading = false, onSave, user }: ProfileFormProps) {
+export function ProfileForm({ emailReadOnly = false, loading = false, onSave, user }: ProfileFormProps) {
   const [values, setValues] = useState(() => profileFromUser(user))
   const [errors, setErrors] = useState<
     Partial<Record<keyof BuyerProfileInput, string>>
@@ -39,7 +45,12 @@ export function ProfileForm({ loading = false, onSave, user }: ProfileFormProps)
     setErrors(nextErrors)
     setResult(undefined)
     if (Object.values(nextErrors).some(Boolean)) return
-    setResult(await onSave(values))
+    const nextResult = await onSave(values)
+    setResult(nextResult)
+    const updatedUser = nextResult.user
+    if (nextResult.ok && updatedUser && hasCompleteAuthProfile(updatedUser)) {
+      setValues(profileFromUser(updatedUser))
+    }
   }
 
   return (
@@ -48,45 +59,48 @@ export function ProfileForm({ loading = false, onSave, user }: ProfileFormProps)
         <Notification
           title={result.ok ? 'Datos actualizados' : 'No pudimos guardar'}
           variant={result.ok ? 'success' : 'danger'}
-          message={result.ok ? 'Los cambios ya se reflejan en tu sesión demostrativa.' : result.message}
+          message={result.ok ? 'Los cambios del perfil se guardaron correctamente.' : result.message}
         />
       )}
-      <div className="profile-form__row">
-        <TextField
-          autoComplete="given-name"
-          error={errors.nombre}
-          label="Nombre"
-          onChange={(event) => setValue('nombre', event.target.value)}
-          required
-          value={values.nombre}
-        />
-        <TextField
-          autoComplete="family-name"
-          error={errors.apellidos}
-          label="Apellidos"
-          onChange={(event) => setValue('apellidos', event.target.value)}
-          required
-          value={values.apellidos}
-        />
-      </div>
-      <TextField
-        autoComplete="email"
-        error={errors.correo}
-        label="Correo electrónico"
-        onChange={(event) => setValue('correo', event.target.value)}
-        required
-        type="email"
-        value={values.correo}
-      />
-      <TextField
-        autoComplete="tel"
-        error={errors.telefono}
-        label="Teléfono"
-        onChange={(event) => setValue('telefono', event.target.value)}
-        required
-        type="tel"
-        value={values.telefono}
-      />
+      <section aria-labelledby="profile-personal-title" className="profile-form__section">
+        <h3 id="profile-personal-title">Datos personales</h3>
+        <div className="profile-form__row">
+          <TextField
+            autoComplete="given-name"
+            error={errors.nombre}
+            label="Nombre"
+            onChange={(event) => setValue('nombre', event.target.value)}
+            required
+            value={values.nombre}
+          />
+          <TextField autoComplete="family-name" error={errors.apellido1} label="Primer apellido" onChange={(event) => setValue('apellido1', event.target.value)} required value={values.apellido1} />
+          <TextField autoComplete="additional-name" error={errors.apellido2} label="Segundo apellido" onChange={(event) => setValue('apellido2', event.target.value)} value={values.apellido2} />
+        </div>
+      </section>
+      <section aria-labelledby="profile-contact-title" className="profile-form__section">
+        <h3 id="profile-contact-title">Datos de contacto</h3>
+        <div className="profile-form__contact-row">
+          <TextField
+            autoComplete="email"
+            error={errors.correo}
+            label="Correo electrónico"
+            onChange={(event) => setValue('correo', event.target.value)}
+            readOnly={emailReadOnly}
+            required
+            type="email"
+            value={values.correo}
+          />
+          <TextField
+            autoComplete="tel"
+            error={errors.telefono}
+            label="Teléfono"
+            onChange={(event) => setValue('telefono', event.target.value)}
+            required
+            type="tel"
+            value={values.telefono}
+          />
+        </div>
+      </section>
       <Button loading={loading} type="submit">Guardar cambios</Button>
     </form>
   )

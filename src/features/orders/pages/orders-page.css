@@ -26,6 +26,119 @@
   gap: var(--space-2);
 }
 
+.orders-api-toolbar {
+  display: grid;
+  grid-template-columns: minmax(14rem, 2fr) minmax(10rem, 1fr);
+  gap: var(--space-2);
+  align-items: end;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.orders-api-toolbar > * {
+  min-width: 0;
+  width: 100%;
+}
+
+.orders-api-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.orders-api-table {
+  width: 100%;
+  min-width: 48rem;
+  border-collapse: collapse;
+}
+
+.orders-api-table th,
+.orders-api-table td {
+  padding: 0.8rem var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.orders-api-table th {
+  background: var(--color-surface-low);
+  color: color-mix(in srgb, var(--color-text) 67%, transparent);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.orders-api-table td {
+  font-size: 0.8125rem;
+}
+
+.orders-api-table td strong {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+  .orders-api-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.api-order-detail {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.api-order-detail__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.api-order-detail__summary > div {
+  display: grid;
+  gap: 0.35rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+  overflow-wrap: anywhere;
+}
+
+.api-order-detail__summary dt {
+  color: color-mix(in srgb, var(--color-text) 65%, transparent);
+  font-size: 0.8rem;
+}
+
+.api-order-detail__summary dd {
+  margin: 0;
+}
+
+.api-order-detail__items {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.api-order-detail__items li {
+  display: flex;
+  justify-content: space-between;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.api-order-detail__items li span {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.api-order-detail__items small,
+.api-order-detail__total-note {
+  color: color-mix(in srgb, var(--color-text) 65%, transparent);
+}
+
 .order-card {
   overflow: hidden;
   border: 1px solid var(--color-border);

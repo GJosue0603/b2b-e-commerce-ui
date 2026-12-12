@@ -13,7 +13,7 @@ const user: ApiUser = {
   rol: 'COMPRADOR',
   activo: true,
   fechaCreacion: '2026-10-01T10:00:00Z',
-  fechaActualizacion: '2026-10-02T10:00:00Z',
+  fechaModificacion: '2026-10-02T10:00:00Z',
 }
 
 describe('servicio administrativo de usuarios', () => {

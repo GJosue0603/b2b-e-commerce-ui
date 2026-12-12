@@ -1,6 +1,7 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { DashboardHeader, getDashboardNavigation, StoreFooter, StoreHeader } from '../navigation'
 import type { RolUsuario } from '../../domain'
+import { routePatterns } from '../../app/router/paths'
 
 export interface StoreLayoutProps {
   readonly authenticated?: boolean
@@ -17,6 +18,9 @@ export function StoreLayout({
   cartStatus = 'success',
   onSignOut,
 }: StoreLayoutProps) {
+  const { pathname } = useLocation()
+  const showStoreFooter = pathname !== routePatterns.account
+
   return (
     <div className="store-layout">
       {authenticated && role && role !== 'comprador' ? (
@@ -32,7 +36,7 @@ export function StoreLayout({
       <main className="store-layout__content">
         <Outlet />
       </main>
-      <StoreFooter authenticated={authenticated} role={role} />
+      {showStoreFooter && <StoreFooter authenticated={authenticated} role={role} />}
     </div>
   )
 }

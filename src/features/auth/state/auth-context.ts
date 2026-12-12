@@ -5,6 +5,7 @@ import type { AuthMode } from '../auth-mode'
 
 export type AuthStatus = 'loading' | 'ready'
 export type AuthActionStatus = 'idle' | 'loading'
+export type AuthProfileStatus = 'loading' | 'ready' | 'error'
 
 export interface RegistrationInput {
   readonly apellido1: string
@@ -19,7 +20,7 @@ export type AuthUser = Pick<Usuario, 'activo' | 'correo' | 'id' | 'rol'> &
   Partial<
     Pick<
       Usuario,
-      'apellidos' | 'fechaCreacion' | 'nombre' | 'telefono'
+      'apellido1' | 'apellido2' | 'apellidos' | 'fechaCreacion' | 'fechaModificacion' | 'nombre' | 'telefono'
     >
   >
 
@@ -32,6 +33,9 @@ export interface AuthResult {
 export interface AuthContextValue {
   readonly actionStatus: AuthActionStatus
   readonly authMode: AuthMode
+  readonly profileError: string | null
+  readonly profileStatus: AuthProfileStatus
+  readonly reloadProfile: () => void
   readonly register: (input: RegistrationInput) => Promise<AuthResult>
   readonly resendVerificationCode: (email: string) => Promise<AuthResult>
   readonly signIn: (email: string, password: string) => Promise<AuthResult>

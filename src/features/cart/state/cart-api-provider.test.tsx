@@ -46,6 +46,9 @@ function createAuthContext(
   return {
     actionStatus: 'idle',
     authMode,
+    profileError: null,
+    profileStatus: 'ready',
+    reloadProfile: () => {},
     register: async () => ({ message: '', ok: true }),
     resendVerificationCode: async () => ({ message: '', ok: true }),
     signIn: async () => ({ message: '', ok: true }),
