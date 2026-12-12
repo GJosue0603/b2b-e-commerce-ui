@@ -170,9 +170,8 @@ productos gestionados no incluyen los dos precios administrativos.
 ### Guía para revisar y probar la integración
 
 La rama implementa los clientes y flujos de frontend para los endpoints
-existentes, pero las pruebas automatizadas usan mocks. Para confirmar una
-integración real se necesita iniciar el backend y sus dependencias y probar con
-una cuenta y datos de prueba controlados.
+existentes. Para confirmar una integración real se necesita iniciar el backend
+y sus dependencias y probar con una cuenta y datos de prueba controlados.
 
 1. Inicia API, MongoDB, LocalStack y el worker de correo siguiendo los pasos de
    [Ejecución con el backend](#ejecución-con-el-backend).
@@ -209,32 +208,34 @@ npm run typecheck
 npm run lint
 ```
 
-Para ejecutar toda la suite usa `npm run test`. Las pruebas de flujo con
-`fetch` simulado verifican contratos, estados y acciones del frontend; no
-certifican la disponibilidad del backend, MongoDB, correo, LocalStack/S3 ni
-PayPal.
+Para ejecutar toda la suite usa `npm run test`. Las pruebas automatizadas
+verifican contratos, estados y acciones del frontend; no certifican la
+disponibilidad del backend, MongoDB, correo, LocalStack/S3 ni PayPal.
 
-### Diferencias conocidas y puntos de revisión
+### Qué revisar especialmente
 
-- **Teléfono en el registro:** el frontend comprueba una forma básica
-  (`+` o prefijo `00` opcional, dígitos, espacios, paréntesis y guiones; entre
-  7 y 15 dígitos). El
-  backend valida el número con su biblioteca telefónica y usa Costa Rica como
-  región predeterminada cuando no se indica el prefijo internacional. Por eso,
-  pasar la validación del formulario no garantiza que el backend acepte el
-  número. Si el registro falla después del envío, revisa el HTTP 400 y su cuerpo
-  en la pestaña Network; la interfaz puede mostrar el mensaje general «Revisa
-  los datos del formulario». Para HTTP 400, la interfaz muestra el detalle
-  enviado por la API si está disponible. Usa solo números de prueba autorizados.
-- **Contraseña en el registro:** el frontend y el backend exigen al menos ocho
-  caracteres, una letra, una mayúscula y un número. El inicio de sesión solo
-  exige que la contraseña no esté vacía; no vuelve a aplicar las reglas de
-  creación a contraseñas existentes.
-- **PayPal:** la aplicación no lleva montos, IDs de pago ni URLs de aprobación
-  fijos; usa la respuesta de `POST /v1/pagos` y después la de captura. Las
-  respuestas fijas de los tests son fixtures de prueba. El botón real se
-  mantiene bloqueado hasta preparar los callbacks HTTPS públicos
-  `PayPal:ReturnUrl` y `PayPal:CancelUrl`. Cambiar
+- **Teléfono en el registro:** el frontend comprueba el formato, los separadores
+  permitidos y que haya entre 7 y 15 dígitos (`+` o prefijo `00` opcional,
+  espacios, paréntesis y guiones). El backend hace la validación telefónica
+  completa y usa Costa Rica como región predeterminada cuando no se indica un
+  prefijo internacional. Si el backend rechaza el número, la interfaz muestra
+  el detalle de HTTP 400 que devuelve la API cuando está disponible. Prueba con
+  números autorizados y revisa la respuesta en Network si falla el registro.
+- **Contraseña:** en el registro, frontend y backend exigen al menos ocho
+  caracteres, una letra, una mayúscula y un número. En el inicio de sesión el
+  frontend solo exige que el campo no esté vacío, para no bloquear cuentas
+  existentes por las reglas actuales de creación.
+- **Entrega del código de verificación:** durante una prueba manual se observó
+  un error relacionado con un certificado y no llegó el código al correo. La
+  causa y la relación con el sistema operativo no están confirmadas; no se debe
+  atribuir el problema a macOS sin más evidencia. Para reproducirlo, revisar
+  los registros del worker de correo, la cola SQS de LocalStack y la conexión
+  SMTP/TLS, incluida la confianza del certificado y la carpeta de correo no
+  deseado. Repetir con un buzón de prueba autorizado.
+- **PayPal:** la aplicación obtiene los datos del pago de `POST /v1/pagos` y
+  confirma la captura con el endpoint correspondiente. El botón se mantiene
+  bloqueado hasta preparar los callbacks HTTPS públicos `PayPal:ReturnUrl` y
+  `PayPal:CancelUrl`. Cambiar
   `VITE_PAYPAL_RETURN_CONFIGURED=true` solo confirma manualmente esa
   configuración; no la valida ni la crea.
 - **Reactivación:** el backend expone desactivación lógica de productos y

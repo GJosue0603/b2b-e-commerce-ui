@@ -20,6 +20,15 @@ const initialValues: RegistrationValues = {
   telefono: '',
 }
 
+function partiallyMaskEmail(email: string): string {
+  const separator = email.lastIndexOf('@')
+  if (separator <= 0 || separator === email.length - 1) return 'tu correo electrónico'
+
+  const localPart = email.slice(0, separator)
+  const visibleCharacters = localPart.slice(0, Math.min(2, localPart.length))
+  return `${visibleCharacters}•••@${email.slice(separator + 1)}`
+}
+
 export function RegisterPage() {
   const {
     actionStatus,
@@ -129,7 +138,8 @@ export function RegisterPage() {
       ) : pendingEmail ? (
         <>
           <Alert title="Revisa tu correo" variant="info">
-            Ingresa el código de seis dígitos enviado a {pendingEmail}. El
+            Ingresa el código de seis dígitos enviado a{' '}
+            <strong>{partiallyMaskEmail(pendingEmail)}</strong>. El
             registro no inicia sesión automáticamente.
           </Alert>
           {verificationResult && !verificationResult.message.startsWith('Ingresa') && (

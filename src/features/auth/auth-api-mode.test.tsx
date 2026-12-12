@@ -253,6 +253,8 @@ describe('flujo de autenticación en modo API', () => {
 
     expect(await screen.findByText('Código enviado.')).toBeVisible()
     expect(await screen.findByLabelText(/Código de verificación/)).toBeVisible()
+    expect(screen.getByText('lu•••@example.test')).toBeVisible()
+    expect(screen.queryByText('lucia@example.test')).toBeNull()
     expect(screen.queryByLabelText(/^Contraseña/)).toBeNull()
     expect(requests[0]?.init?.body).toContain('"contrasena":"Clave1234"')
     expect(getApiAccessToken()).toBeNull()
