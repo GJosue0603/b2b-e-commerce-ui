@@ -167,23 +167,25 @@ export function RegisterPage() {
               required
               value={verificationCode}
             />
-            <Button
-              fullWidth
-              loading={actionStatus === 'loading'}
-              size="lg"
-              type="submit"
-            >
-              Verificar correo
-            </Button>
-            <Button
-              fullWidth
-              disabled={actionStatus === 'loading'}
-              onClick={() => void handleResend()}
-              type="button"
-              variant="secondary"
-            >
-              Reenviar código
-            </Button>
+            <div className="auth-form__verification-actions">
+              <Button
+                fullWidth
+                loading={actionStatus === 'loading'}
+                size="lg"
+                type="submit"
+              >
+                Verificar correo
+              </Button>
+              <Button
+                fullWidth
+                disabled={actionStatus === 'loading'}
+                onClick={() => void handleResend()}
+                type="button"
+                variant="secondary"
+              >
+                Reenviar código
+              </Button>
+            </div>
           </form>
         </>
       ) : (
