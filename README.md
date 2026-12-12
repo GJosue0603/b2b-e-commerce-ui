@@ -167,6 +167,88 @@ frontend no debe asumir campos que no estén en el DTO: por ejemplo, los pedidos
 no incluyen `pagoId`, nombre/correo del comprador, subtotal ni descuento; los
 productos gestionados no incluyen los dos precios administrativos.
 
+### Guía para revisar y probar la integración
+
+La rama implementa los clientes y flujos de frontend para los endpoints
+existentes, pero las pruebas automatizadas usan mocks. Para confirmar una
+integración real se necesita iniciar el backend y sus dependencias y probar con
+una cuenta y datos de prueba controlados.
+
+1. Inicia API, MongoDB, LocalStack y el worker de correo siguiendo los pasos de
+   [Ejecución con el backend](#ejecución-con-el-backend).
+2. Configura `VITE_API_BASE_URL=/v1` y `VITE_AUTH_MODE=api`,
+   `VITE_CATALOG_DATA_MODE=api` y `VITE_CART_DATA_MODE=api`. Mantén
+   `VITE_PAYPAL_RETURN_CONFIGURED=false` hasta cumplir los prerrequisitos de
+   PayPal indicados abajo.
+3. Registra una cuenta con un teléfono válido, verifica el código recibido por
+   correo e inicia sesión. Prueba también cerrar y restaurar la sesión al
+   recargar la misma pestaña.
+4. Como comprador, revisa el catálogo y el detalle; agrega productos al carrito,
+   cambia cantidades, elimina artículos y vacía el carrito. Comprueba estados
+   vacíos, errores y disponibilidad.
+5. Como vendedor o administrador, revisa el listado y detalle de productos,
+   creación/edición, ajustes de inventario e imágenes. Prueba categorías,
+   solicitudes PYME, constancias y resolución administrativa con los roles
+   correspondientes.
+6. Como comprador y administrador, revisa historial/detalle de pedidos y las
+   transiciones de estado permitidas. El pedido se genera al capturar un pago;
+   no se crea desde el historial.
+7. Prueba PayPal Sandbox solo cuando estén configurados y accesibles los
+   callbacks HTTPS de retorno y cancelación, además de las dependencias
+   requeridas por el backend. No uses una cuenta ni credenciales de PayPal real.
+
+Las pruebas automatizadas se pueden ejecutar por módulo:
+
+```bash
+npm run test -- src/features/auth/auth-api-mode.test.tsx
+npm run test -- src/features/cart/state/cart-api-provider.test.tsx
+npm run test -- src/features/accreditation/api-accreditation-flow.test.tsx
+npm run test -- src/features/orders/pages/api-my-orders.test.tsx src/features/admin/pages/api-admin-orders.test.tsx
+npm run test -- src/features/checkout/payment-api-flow.test.tsx
+npm run typecheck
+npm run lint
+```
+
+Para ejecutar toda la suite usa `npm run test`. Las pruebas de flujo con
+`fetch` simulado verifican contratos, estados y acciones del frontend; no
+certifican la disponibilidad del backend, MongoDB, correo, LocalStack/S3 ni
+PayPal.
+
+### Diferencias conocidas y puntos de revisión
+
+- **Teléfono en el registro:** el frontend comprueba una forma básica
+  (`+` o prefijo `00` opcional, dígitos, espacios, paréntesis y guiones; entre
+  7 y 15 dígitos). El
+  backend valida el número con su biblioteca telefónica y usa Costa Rica como
+  región predeterminada cuando no se indica el prefijo internacional. Por eso,
+  pasar la validación del formulario no garantiza que el backend acepte el
+  número. Si el registro falla después del envío, revisa el HTTP 400 y su cuerpo
+  en la pestaña Network; la interfaz puede mostrar el mensaje general «Revisa
+  los datos del formulario». Para HTTP 400, la interfaz muestra el detalle
+  enviado por la API si está disponible. Usa solo números de prueba autorizados.
+- **Contraseña en el registro:** el frontend y el backend exigen al menos ocho
+  caracteres, una letra, una mayúscula y un número. El inicio de sesión solo
+  exige que la contraseña no esté vacía; no vuelve a aplicar las reglas de
+  creación a contraseñas existentes.
+- **PayPal:** la aplicación no lleva montos, IDs de pago ni URLs de aprobación
+  fijos; usa la respuesta de `POST /v1/pagos` y después la de captura. Las
+  respuestas fijas de los tests son fixtures de prueba. El botón real se
+  mantiene bloqueado hasta preparar los callbacks HTTPS públicos
+  `PayPal:ReturnUrl` y `PayPal:CancelUrl`. Cambiar
+  `VITE_PAYPAL_RETURN_CONFIGURED=true` solo confirma manualmente esa
+  configuración; no la valida ni la crea.
+- **Reactivación:** el backend expone desactivación lógica de productos y
+  categorías, pero no endpoints para reactivarlos. No se debe simular la
+  reactivación desde la UI.
+- **Precios de administración:** el DTO de productos gestionados no incluye
+  `precioRegular` ni `precioPyme`. La UI no debe inferirlos de `precioAplicable`;
+  la edición general queda bloqueada si falta alguno.
+
+Antes de aprobar, confirma que los contratos usados por cada flujo coincidan
+con los DTO actuales del backend, que las rutas protegidas se prueben con el rol
+correcto y que los cambios no incluyan secretos, configuraciones locales ni
+cambios del repositorio backend.
+
 ### Usuarios y perfil
 
 El perfil API obtiene los datos del usuario autenticado por su ID y guarda con

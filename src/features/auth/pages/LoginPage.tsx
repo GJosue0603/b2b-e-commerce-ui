@@ -4,7 +4,7 @@ import type { RolUsuario } from '../../../domain'
 import { routePatterns } from '../../../app/router/paths'
 import { Button, Notification, TextField } from '../../../shared/ui'
 import { useAuth } from '../state'
-import { validateEmail, validatePassword } from '../validation'
+import { validateEmail, validateLoginPassword } from '../validation'
 import './auth-pages.css'
 
 function landingPath(role: RolUsuario): string {
@@ -27,7 +27,7 @@ export function LoginPage() {
     event.preventDefault()
     const nextErrors = {
       email: validateEmail(email),
-      password: validatePassword(password),
+      password: validateLoginPassword(password),
     }
     setErrors(nextErrors)
     setMessage(undefined)

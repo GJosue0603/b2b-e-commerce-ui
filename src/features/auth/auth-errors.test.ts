@@ -26,4 +26,14 @@ describe('errores HTTP de autenticación', () => {
 
     expect(message).toMatch(/No fue posible completar/)
   })
+
+  it('muestra la explicación del backend para errores de registro HTTP 400', () => {
+    const message = getAuthErrorMessage(
+      new ApiHttpError(400, 'Bad Request', 'El formato del número de teléfono no es válido.'),
+      'register',
+      'api',
+    )
+
+    expect(message).toBe('El formato del número de teléfono no es válido.')
+  })
 })
