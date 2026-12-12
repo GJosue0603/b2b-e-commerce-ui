@@ -170,6 +170,7 @@ describe('checkout y retorno de pagos API', () => {
     expect(document.querySelector('.checkout-api-item__image')).toHaveAttribute('src', '/images/monitor.jpg')
     expect(screen.getByRole('button', { name: 'Continuar a PayPal' })).toBeDisabled()
     expect(screen.getByRole('link', { name: '← Volver al carrito' })).toBeVisible()
+    expect(screen.getByRole('link', { name: '← Volver al carrito' })).toHaveClass('checkout-summary__back')
     expect(fetcher).not.toHaveBeenCalled()
   })
 

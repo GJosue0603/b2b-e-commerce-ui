@@ -109,6 +109,10 @@
   margin: 0;
 }
 
+.checkout-buyer {
+  font-size: 0.9375rem;
+}
+
 .checkout-buyer > div,
 .checkout-summary dl > div {
   display: flex;
@@ -225,6 +229,15 @@
   gap: 2px;
 }
 
+.checkout-summary--api .checkout-summary__actions {
+  margin-block-start: 5px;
+}
+
+.checkout-summary__buttons {
+  display: grid;
+  gap: 6px;
+}
+
 button.checkout-summary__action {
   width: 100%;
 }
@@ -295,6 +308,7 @@ button.checkout-summary__action {
 
 .checkout-summary__back {
   display: inline-flex;
+  width: 100%;
   min-height: 2.75rem;
   align-items: center;
   justify-content: center;

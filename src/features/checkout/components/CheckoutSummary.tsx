@@ -12,6 +12,7 @@ export interface CheckoutSummaryProps {
   readonly onContinue?: () => void
   readonly errorMessage?: string | null
   readonly continueDisabledMessage?: string
+  readonly backPath?: string
 }
 
 export function CheckoutSummary({
@@ -23,6 +24,7 @@ export function CheckoutSummary({
   onContinue,
   errorMessage = null,
   continueDisabledMessage,
+  backPath,
 }: CheckoutSummaryProps) {
   return (
     <aside aria-labelledby="checkout-summary-title" className={`checkout-summary${apiMode ? ' checkout-summary--api' : ''}`}>
@@ -48,25 +50,32 @@ export function CheckoutSummary({
       </dl>
       {errorMessage && <p className="checkout-summary__error" role="alert">{errorMessage}</p>}
       <div className="checkout-summary__actions">
-        {onContinue ? (
-          <Button
-            className="checkout-summary__action"
-            disabled={!canContinue || loading}
-            loading={loading}
-            onClick={onContinue}
-            type="button"
-          >
-            {loading ? 'Preparando pago…' : 'Continuar a PayPal'}
-          </Button>
-        ) : canContinue ? (
-          <Link className="checkout-summary__action" to={paymentPath}>
-            Continuar al pago simulado
-          </Link>
-        ) : (
-          <button className="checkout-summary__action" disabled type="button">
-            Continuar al pago simulado
-          </button>
-        )}
+        <div className="checkout-summary__buttons">
+          {onContinue ? (
+            <Button
+              className="checkout-summary__action"
+              disabled={!canContinue || loading}
+              loading={loading}
+              onClick={onContinue}
+              type="button"
+            >
+              {loading ? 'Preparando pago…' : 'Continuar a PayPal'}
+            </Button>
+          ) : canContinue ? (
+            <Link className="checkout-summary__action" to={paymentPath}>
+              Continuar al pago simulado
+            </Link>
+          ) : (
+            <button className="checkout-summary__action" disabled type="button">
+              Continuar al pago simulado
+            </button>
+          )}
+          {backPath && (
+            <Link className="checkout-summary__back" to={backPath}>
+              ← Volver al carrito
+            </Link>
+          )}
+        </div>
         {continueDisabledMessage && (
           <div className="checkout-summary__blocked" role="status">
             <strong>Pago temporalmente no disponible</strong>

@@ -179,14 +179,12 @@ export function ApiCheckoutPage() {
             loading={creating}
             onContinue={() => void startPayment()}
             paymentPath=""
+            backPath={routePatterns.cart}
             continueDisabledMessage={!returnConfigured && !empty
               ? 'Estamos preparando el regreso seguro desde PayPal. El pago estará disponible cuando este entorno tenga lista la conexión para volver a NexoTech después de aprobar o cancelar.'
               : undefined}
             totals={totals}
           />
-          <Link className="checkout-summary__back" to={routePatterns.cart}>
-            ← Volver al carrito
-          </Link>
         </div>
       </div>
     </main>
