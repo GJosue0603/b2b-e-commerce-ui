@@ -1,3 +1,4 @@
+import { profileName } from '../../../shared/utils/profile'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -88,6 +89,7 @@ export function CartPage({ accreditation }: CartPageProps) {
             {cart.mode === 'api' ? 'Carrito de la API' : 'Compra demostrativa'}
           </span>
           <h1>Tu carrito</h1>
+          {cart.serverCart?.usuario && <p>{profileName(cart.serverCart.usuario)}</p>}
         </div>
         <div className="cart-page__actions">
           {cart.refresh && (

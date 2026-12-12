@@ -1,3 +1,4 @@
+import { TransactionUser } from '../../../shared/ui/TransactionUser'
 import type { ApiPymeRequest } from '../../../api/services'
 import { Badge, Button } from '../../../shared/ui'
 import { formatAccreditationDate } from './formatAccreditationDate'
@@ -26,6 +27,7 @@ export function ApiAccreditationRequestDetail({
         <Badge variant={variants[request.estado]}>{request.estado}</Badge>
       </header>
       <dl>
+        {request.usuario && <div><dt>Solicitante</dt><dd><TransactionUser user={request.usuario} detail /></dd></div>}
         <div><dt>Empresa</dt><dd>{request.nombreEmpresa}</dd></div>
         <div><dt>Identificación</dt><dd>{request.identificacionEmpresa}</dd></div>
         {inModal && <div><dt>Fecha de solicitud</dt><dd>{submittedDate}</dd></div>}

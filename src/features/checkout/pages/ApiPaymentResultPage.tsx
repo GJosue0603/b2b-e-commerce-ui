@@ -1,3 +1,4 @@
+import { profileName } from '../../../shared/utils/profile'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { ApiPaymentCaptured } from '../../../api/contracts/payments'
@@ -223,6 +224,7 @@ export function ApiPaymentResultPage() {
           <div><dt>Estado</dt><dd>{state.capture.estado}</dd></div>
           <div><dt>Referencia de captura PayPal</dt><dd>{state.capture.capturaPayPalId}</dd></div>
           <div><dt>Monto capturado</dt><dd>{formatUsd(state.capture.montoUsd)}</dd></div>
+          {state.capture.usuario && <div><dt>Comprador</dt><dd>{profileName(state.capture.usuario)}</dd></div>}
           {state.capture.pedidoId && <div><dt>ID de pedido</dt><dd>{state.capture.pedidoId}</dd></div>}
         </dl>
         {state.payment && <PaymentDetails payment={state.payment} />}

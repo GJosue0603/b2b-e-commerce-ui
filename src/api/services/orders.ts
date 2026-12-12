@@ -111,7 +111,7 @@ export function createOrdersApi(client: ApiClient = apiClient) {
       input: ApiOrderStatusUpdate,
       options?: ApiRequestOptions,
     ): Promise<ApiOrder | undefined> {
-      if (input.estado !== 'Enviado' && input.estado !== 'Entregado') {
+      if (!isOrderStatus(input.estado)) {
         throw new RangeError('La transición administrativa solicitada no está permitida.')
       }
       const response = await client.put<unknown, ApiOrderStatusUpdate>(

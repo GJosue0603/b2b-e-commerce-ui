@@ -1,15 +1,16 @@
+import { TransactionUser } from '../../../shared/ui/TransactionUser'
 import { useEffect, useState } from 'react'
 import type { ApiOrder } from '../../../api/contracts/orders'
 import { ApiHttpError } from '../../../api/http-client'
 import { ordersApi } from '../../../api/services/orders'
-import { Alert, Badge, Button, Modal, Skeleton } from '../../../shared/ui'
+import { Alert, Badge, Button, Modal, Select, Skeleton } from '../../../shared/ui'
 import { formatCRC } from '../../../shared/utils/pricing'
 import { useAuth } from '../../auth/state'
 import { isOrderSessionExpired, orderApiErrorMessage } from '../order-api-errors'
 
 export interface ApiOrderDetailDialogProps {
   readonly admin?: boolean
-  readonly onAdminStatusUpdate?: (order: ApiOrder) => Promise<void>
+  readonly onAdminStatusUpdate?: (order: ApiOrder, target: ApiOrder['estado']) => Promise<void>
   readonly orderId: string
   readonly onClose: () => void
   readonly statusUpdatePending?: boolean
@@ -41,11 +42,11 @@ export function ApiOrderDetailDialog({ admin = false, onAdminStatusUpdate, order
   const [reloadKey, setReloadKey] = useState(0)
   const [statusError, setStatusError] = useState<string | null>(null)
 
-  const updateStatus = async (order: ApiOrder) => {
+  const updateStatus = async (order: ApiOrder, target: ApiOrder['estado']) => {
     if (!onAdminStatusUpdate) return
     setStatusError(null)
     try {
-      await onAdminStatusUpdate(order)
+      await onAdminStatusUpdate(order, target)
       setReloadKey((current) => current + 1)
     } catch (reason: unknown) {
       if (reason instanceof ApiHttpError && reason.status === 409) {
@@ -92,19 +93,21 @@ export function ApiOrderDetailDialog({ admin = false, onAdminStatusUpdate, order
         {state.message}<Button onClick={() => { setState({ status: 'loading' }); setReloadKey((current) => current + 1) }} size="sm" variant="secondary">Reintentar</Button>
       </Alert>}
       {statusError && <Alert title="No se pudo actualizar el pedido" variant="danger">{statusError}</Alert>}
-      {state.status === 'success' && <OrderDetails admin={admin} onUpdateStatus={admin ? updateStatus : undefined} order={state.order} statusUpdatePending={statusUpdatePending} />}
+      {state.status === 'success' && <OrderDetails key={state.order.estado} admin={admin} onUpdateStatus={admin ? updateStatus : undefined} order={state.order} statusUpdatePending={statusUpdatePending} />}
     </Modal>
   )
 }
 
-function OrderDetails({ admin, onUpdateStatus, order, statusUpdatePending }: { readonly admin: boolean; readonly onUpdateStatus?: (order: ApiOrder) => Promise<void>; readonly order: ApiOrder; readonly statusUpdatePending: boolean }) {
-  const next = order.estado === 'Pagado' ? 'Enviado' : order.estado === 'Enviado' ? 'Entregado' : null
+function OrderDetails({ admin, onUpdateStatus, order, statusUpdatePending }: { readonly admin: boolean; readonly onUpdateStatus?: (order: ApiOrder, target: ApiOrder['estado']) => Promise<void>; readonly order: ApiOrder; readonly statusUpdatePending: boolean }) {
+  const [target, setTarget] = useState(order.estado)
+  const [confirming, setConfirming] = useState(false)
   return (
     <div className="api-order-detail">
       <dl className="api-order-detail__summary">
         <div><dt>Estado</dt><dd><Badge variant={statusVariant(order.estado)}>{order.estado}</Badge></dd></div>
         <div><dt>Monto del pedido</dt><dd><strong>{formatCRC(order.montoCrc)}</strong></dd></div>
         <div><dt>Acreditación PYME</dt><dd>{order.esPyme ? 'Sí' : 'No'}</dd></div>
+        {admin && order.usuario && <div><dt>Comprador</dt><dd><TransactionUser user={order.usuario} detail /></dd></div>}
         {admin && <div><dt>ID del usuario</dt><dd>{order.usuarioId}</dd></div>}
         <div><dt>Fecha de creación</dt><dd>{formatOrderDate(order.fechaCreacion)}</dd></div>
         <div><dt>Última modificación</dt><dd>{formatOrderDate(order.fechaModificacion)}</dd></div>
@@ -123,7 +126,24 @@ function OrderDetails({ admin, onUpdateStatus, order, statusUpdatePending }: { r
           </ul>
         )}
       </section>
-      {onUpdateStatus && next && <div className="api-order-detail__actions"><Button disabled={statusUpdatePending} loading={statusUpdatePending} onClick={() => void onUpdateStatus(order)}>{`Marcar ${next}`}</Button></div>}
+      {onUpdateStatus && (
+        <div className="api-order-detail__actions">
+          {confirming ? <>
+            <p>¿Cambiar el estado de {order.estado} a {target}? El pago y el inventario se mantendrán.</p>
+            <Button variant="secondary" disabled={statusUpdatePending} onClick={() => setConfirming(false)}>Cancelar</Button>
+            <Button loading={statusUpdatePending} onClick={async () => {
+              await onUpdateStatus(order, target)
+              setConfirming(false)
+            }}>Confirmar cambio</Button>
+          </> : <>
+            <Select label="Nuevo estado" value={target} disabled={statusUpdatePending}
+              onChange={(event) => setTarget(event.target.value as ApiOrder['estado'])}>
+              <option>Pagado</option><option>Enviado</option><option>Entregado</option>
+            </Select>
+            <Button disabled={statusUpdatePending || target === order.estado} onClick={() => setConfirming(true)}>Cambiar estado</Button>
+          </>}
+        </div>
+      )}
     </div>
   )
 }

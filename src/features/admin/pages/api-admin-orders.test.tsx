@@ -50,9 +50,11 @@ describe('Pedidos administrativos en modo API', () => {
     await user.click(screen.getByRole('button', { name: 'Detalle' }))
     const dialog = await screen.findByRole('dialog', { name: 'Pedido admin-order-2' })
     expect(within(screen.getByRole('table')).queryByRole('button', { name: 'Marcar Entregado' })).toBeNull()
-    await user.click(within(dialog).getByRole('button', { name: 'Marcar Entregado' }))
+    await user.selectOptions(within(dialog).getByLabelText('Nuevo estado'), 'Entregado')
+    await user.click(within(dialog).getByRole('button', { name: 'Cambiar estado' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar cambio' }))
     expect(await screen.findByRole('cell', { name: 'Entregado' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Marcar Pagado' })).toBeNull()
+    expect(within(dialog).getByRole('option', { name: 'Pagado' })).toBeInTheDocument()
     expect(await within(dialog).findByText('ID del usuario')).toBeVisible()
 
     expect(requests.map(({ url, init }) => [url, init?.method])).toContainEqual([
@@ -61,9 +63,35 @@ describe('Pedidos administrativos en modo API', () => {
     expect(requests.map(({ url }) => url)).toContain('/v1/pedidos/administracion?numeroDePagina=2&cantidadPorPagina=25')
     expect(requests.map(({ url }) => url)).toContain('/v1/pedidos/administracion?estado=Enviado&numeroDePagina=1&cantidadPorPagina=25')
     const updateRequest = requests.find(({ init }) => init?.method === 'PUT')
-    expect(updateRequest?.init?.body).toBe(JSON.stringify({ estado: 'Entregado' }))
+    expect(updateRequest?.init?.body).toBe(JSON.stringify({ estado: 'Entregado', estadoAnterior: 'Enviado' }))
     expect(new Headers(updateRequest?.init?.headers).get('Authorization')).toBe(`Bearer ${token}`)
     expect(requests.some(({ url }) => url.startsWith('/v1/pedidos?'))).toBe(false)
+  })
+
+  it('corrige de Entregado a Pagado con confirmación y muestra el perfil', async () => {
+    enableApiOrdersSession('ADMINISTRADOR')
+    const buyer = { id: 'user-api-1', nombre: 'Elena', apellido1: 'Solís', apellido2: 'Díaz',
+      correo: 'elena@example.test', telefono: '12345678', rol: 'COMPRADOR', activo: true,
+      fechaCreacion: '2026-10-01T10:00:00Z' }
+    let order = apiOrder({ estado: 'Entregado', usuario: buyer })
+    const changes: unknown[] = []
+    installOrderFetch(async (input, init) => {
+      if (init?.method === 'PUT') {
+        changes.push(JSON.parse(String(init.body)))
+        order = { ...order, estado: 'Pagado' }
+      }
+      return jsonApiResponse(String(input).includes('/order-123') ? order : apiOrderPage([order]))
+    })
+    const user = userEvent.setup()
+    renderTestApp('/admin/pedidos')
+    expect(await screen.findByText('Elena Solís Díaz')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Detalle' }))
+    await user.selectOptions(await screen.findByLabelText('Nuevo estado'), 'Pagado')
+    await user.click(screen.getByRole('button', { name: 'Cambiar estado' }))
+    expect(changes).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Confirmar cambio' }))
+    expect(await screen.findByRole('cell', { name: 'Pagado' })).toBeVisible()
+    expect(changes).toEqual([{ estadoAnterior: 'Entregado', estado: 'Pagado' }])
   })
 
   it('muestra el conflicto 409 y recarga sin simular la transición', async () => {
@@ -88,11 +116,13 @@ describe('Pedidos administrativos en modo API', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Detalle' }))
     const dialog = await screen.findByRole('dialog', { name: 'Pedido order-123' })
-    await user.click(within(dialog).getByRole('button', { name: 'Marcar Enviado' }))
+    await user.selectOptions(within(dialog).getByLabelText('Nuevo estado'), 'Enviado')
+    await user.click(within(dialog).getByRole('button', { name: 'Cambiar estado' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar cambio' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('El estado cambió antes de guardar.')
     expect(await screen.findByRole('cell', { name: 'Enviado' })).toBeVisible()
-    expect(await within(dialog).findByRole('button', { name: 'Marcar Entregado' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Marcar Pagado' })).toBeNull()
+    expect(await within(dialog).findByRole('option', { name: 'Entregado' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('option', { name: 'Pagado' })).toBeInTheDocument()
     expect(listCalls).toBe(2)
   })
 

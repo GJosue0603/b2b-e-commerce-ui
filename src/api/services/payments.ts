@@ -53,6 +53,12 @@ function parseCapturedPayment(value: unknown): ApiPaymentCaptured {
   }
   return {
     pagoId: value.pagoId,
+    ...(isRecord(value.usuario) && typeof value.usuario.nombre === 'string'
+      ? { usuario: {
+          nombre: value.usuario.nombre,
+          apellido1: typeof value.usuario.apellido1 === 'string' ? value.usuario.apellido1 : '',
+          apellido2: typeof value.usuario.apellido2 === 'string' ? value.usuario.apellido2 : '',
+        } } : {}),
     pedidoId: value.pedidoId,
     capturaPayPalId: value.capturaPayPalId,
     estado: value.estado,

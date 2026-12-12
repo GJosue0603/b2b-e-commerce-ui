@@ -270,6 +270,9 @@ describe('gestión de catálogo del Vendedor', () => {
     const { router } = renderTestApp(path, role)
 
     expect(await screen.findByText('Producto académico API')).toBeVisible()
+    if (role === 'administrator') {
+      expect(screen.getByRole('link', { name: product.nombre })).toHaveAttribute('href', `/producto/${product.id}`)
+    }
     expect(screen.queryByText('Teclado mecánico inalámbrico')).toBeNull()
     expect(screen.getByRole('button', { name: 'Nuevo producto' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Editar' })).toBeVisible()
@@ -291,10 +294,25 @@ describe('gestión de catálogo del Vendedor', () => {
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     if (hasPrices) {
       const regular = screen.getByLabelText('Precio regular (₡)*')
+      const pyme = screen.getByLabelText('Precio PYME (₡)*')
+      const discount = screen.getByLabelText('Descuento PYME (%)')
       expect(regular).toHaveValue(10000)
-      expect(screen.getByLabelText('Precio PYME (₡)*')).toHaveValue(8500)
+      expect(pyme).toHaveValue(8500)
+      expect(discount).toHaveValue(15)
+      await user.clear(pyme)
+      await user.type(pyme, '8000')
+      expect(discount).toHaveValue(20)
+      await user.clear(discount)
+      await user.type(discount, '-5')
+      await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+      expect(screen.getByText(/El descuento debe ser mayor/)).toBeVisible()
+      expect(pyme).toHaveValue(null)
+      await user.clear(discount)
+      await user.type(discount, '10')
+      expect(pyme).toHaveValue(9000)
       await user.clear(regular)
       await user.type(regular, '11000')
+      expect(pyme).toHaveValue(9900)
     }
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
@@ -302,11 +320,15 @@ describe('gestión de catálogo del Vendedor', () => {
     expect(screen.getByRole('button', { name: 'Retirar' })).toBeVisible()
     const saveButton = screen.getByRole('button', { name: 'Guardar cambios' })
     if (hasPrices) {
+      const image = new File(['imagen'], 'nueva.webp', { type: 'image/webp' })
+      await user.upload(screen.getByLabelText('Archivos de imagen del producto'), image)
+      expect(screen.getByText(/nueva.webp/)).toBeVisible()
+      expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PUT' || init?.method === 'POST')).toBe(false)
       await user.click(saveButton)
       expect(await screen.findByText('Los cambios del producto se guardaron correctamente.')).toBeVisible()
       const update = fetcher.mock.calls.find(([, init]) => init?.method === 'PUT')
       expect(JSON.parse(String(update?.[1]?.body))).toMatchObject({
-        precioRegular: 11000, precioPyme: 8500, existencias: null,
+        precioRegular: 11000, precioPyme: 9900, existencias: null,
       })
       return
     }

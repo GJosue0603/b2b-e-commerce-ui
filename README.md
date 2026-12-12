@@ -150,7 +150,7 @@ se haya validado una instancia desplegada.
 | Autenticación | Conectado en modo `api` | Registro, login, verificación de correo y reenvío de código. |
 | Perfil y usuarios | Implementación API disponible | Perfil propio con `GET /v1/usuarios/{id}` y `PUT /v1/usuarios/perfil`; listado administrativo paginado y filtro servidor `activo`. No se ha hecho verificación HTTP real. |
 | Categorías | Implementación API disponible | Lecturas usan el DTO `id`, `nombre`, `descripcion`; el estado y auditoría se muestran como desconocidos si faltan. Lectura de activas, filtro administrativo `activo=false` y CRUD administrativo. La API no tiene reactivación. |
-| Productos | Implementación parcial | Listado, detalle, creación, actualización, desactivación, ajustes de inventario y gestión de imágenes. Gestión conserva paginación; búsqueda y categoría son filtros backend; inventario se filtra solo en la página recibida. La respuesta gestionada no incluye `precioRegular` ni `precioPyme`, por lo que la edición general queda bloqueada si faltan. No existe reactivación. |
+| Productos | Implementación parcial | Listado, detalle, creación, actualización, desactivación, ajustes de inventario y gestión de imágenes. Gestión conserva paginación; búsqueda y categoría son filtros backend; inventario se filtra solo en la página recibida. La edición requiere los precios regular y PYME de la vista de gestión. No existe reactivación. |
 | Carrito | Conectado en modo `api` | Lectura, agregar, actualizar cantidad, quitar artículo y vaciar. Para habilitarlo, autenticación, catálogo y carrito deben estar en modo `api`. |
 | Solicitudes PYME | Implementación parcial en modo `api` | Crear solicitud, historial, detalle, descargar constancia y resolver desde administración. No existe un endpoint separado para consultar el estado de una acreditación vigente. No se ha hecho verificación HTTP real. |
 | Checkout y pagos | Bloqueado hasta validar prerrequisitos | `POST /v1/pagos` idempotente y captura están implementados; el flujo requiere URLs HTTPS `PayPal:ReturnUrl` y `PayPal:CancelUrl` que regresen a `/pago/resultado`. La presencia de parámetros PayPal no confirma el pago. |
@@ -241,9 +241,8 @@ disponibilidad del backend, MongoDB, correo, LocalStack/S3 ni PayPal.
 - **Reactivación:** el backend expone desactivación lógica de productos y
   categorías, pero no endpoints para reactivarlos. No se debe simular la
   reactivación desde la UI.
-- **Precios de administración:** el DTO de productos gestionados no incluye
-  `precioRegular` ni `precioPyme`. La UI no debe inferirlos de `precioAplicable`;
-  la edición general queda bloqueada si falta alguno.
+- **Precios de administración:** el formulario admite importe PYME o porcentaje de descuento.
+  La API recibe los precios finales en colones.
 
 Antes de aprobar, confirma que los contratos usados por cada flujo coincidan
 con los DTO actuales del backend, que las rutas protegidas se prueben con el rol
@@ -259,6 +258,10 @@ usa `GET /v1/usuarios` y requiere un administrador activo. No se debe enviar un
 ID de usuario para actualizar el perfil ni usar el decode local del JWT como
 validación de identidad.
 
+En modo API, un administrador puede activar o inactivar otras cuentas con
+`PUT /v1/usuarios/{usuarioId}/estado` y el campo booleano `activo`. El servidor
+comprueba el estado de la cuenta al validar el JWT.
+
 ### Categorías y productos
 
 El catálogo público envía búsqueda, categoría y paginación al backend. Los
@@ -273,7 +276,7 @@ ajuste. La carga de imágenes usa `multipart/form-data` con el campo repetido
 acepta JPEG, PNG y WebP, y requiere que MongoDB y LocalStack/S3 estén activos y
 configurados. Las imágenes se leen desde las rutas públicas del producto.
 
-La respuesta de gestión actualmente no contiene `precioRegular` ni `precioPyme`.
+La respuesta de gestión incluye `precioRegular` y `precioPyme`.
 La UI bloquea guardar la edición general si faltan esos valores; `precioAplicable`
 no sustituye a ninguno de ellos. La desactivación es lógica y no existe ruta de
 reactivación.
@@ -314,9 +317,13 @@ solicitudes; la administración usa las rutas protegidas correspondientes. La
 API no ofrece una ruta separada para consultar una acreditación vigente.
 
 El historial del comprador usa las rutas propias de pedidos; la administración
-usa exclusivamente `/v1/pedidos/administracion`. Las transiciones disponibles
-son `Pagado → Enviado → Entregado`. La UI no crea pedidos ni vuelve a capturar un
-pago desde las pantallas de pedidos.
+usa exclusivamente `/v1/pedidos/administracion`. Un administrador puede corregir
+el estado en ambos sentidos entre `Pagado`, `Enviado` y `Entregado`. La UI envía
+`estadoAnterior` y `estado` después de confirmar. Ante un conflicto HTTP 409,
+recarga los datos. El cambio conserva el pago y el inventario.
+
+Los pedidos y las solicitudes PYME muestran el perfil de la operación cuando
+está disponible. Los registros anteriores admiten la ausencia de `usuario`.
 
 El JWT se conserva en `sessionStorage`: al recargar la misma pestaña se restaura la sesión mientras el token siga vigente. Cerrar sesión elimina el token guardado. Cerrar la pestaña finaliza su almacenamiento de sesión.
 

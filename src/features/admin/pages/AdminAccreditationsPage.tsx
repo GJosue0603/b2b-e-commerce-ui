@@ -1,3 +1,5 @@
+import { profileText } from '../../../shared/utils/profile'
+import { TransactionUser } from '../../../shared/ui/TransactionUser'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { paths } from '../../../app/router/paths'
@@ -203,7 +205,7 @@ async function searchRequests(filters: ApiPymeListQuery, query: string, signal: 
       cantidadPorPagina: searchBatchSize,
     }, signal)
     matches.push(...result.items.filter((request) =>
-      [request.id, request.nombreEmpresa, request.identificacionEmpresa].some(
+      [request.id, request.nombreEmpresa, request.identificacionEmpresa, profileText(request.usuario)].some(
         (field) => field && normalizeSearch(field).includes(query),
       ),
     ))
@@ -286,7 +288,7 @@ function ApiAdminAccreditationsPage() {
           setPage(1)
           setFilters({ ...filters, query: typedQuery })
         }}>
-          <TextField label="Buscar expediente" onChange={(event) => setDraftQuery(event.currentTarget.value)} placeholder="Expediente, empresa o identificación" type="search" value={draftQuery} />
+          <TextField label="Buscar expediente" onChange={(event) => setDraftQuery(event.currentTarget.value)} placeholder="Expediente, empresa, identificación, solicitante o correo" type="search" value={draftQuery} />
           <AccreditationStatusFilter
             onChange={(status) => {
               setPage(1)
@@ -305,7 +307,7 @@ function ApiAdminAccreditationsPage() {
       {error && <Alert title="No se pudo cargar el registro" variant="danger">{error}</Alert>}
       {!loading && !error && result?.items.length === 0 && <Alert title="Sin solicitudes">No hay solicitudes que coincidan con los criterios aplicados.</Alert>}
       {!loading && !error && result && result.items.length > 0 && <>
-        <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Expediente</th><th>Empresa</th><th>Fecha</th><th>Estado</th><th>Dictamen</th></tr></thead><tbody>
+        <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Expediente</th><th>Empresa</th><th>Solicitante</th><th>Fecha</th><th>Estado</th><th>Dictamen</th></tr></thead><tbody>
           {result.items.map((request) => {
             const id = request.id
             if (!id) return null
@@ -314,6 +316,7 @@ function ApiAdminAccreditationsPage() {
               <tr key={id}>
                 <td><Link to={paths.adminAccreditationDetail(id)}>{id}</Link></td>
                 <td><strong>{request.nombreEmpresa}</strong><small>{request.identificacionEmpresa}</small></td>
+                <td><TransactionUser user={request.usuario} /></td>
                 <td>{formatAdminDate(request.fechaCreacion)}</td>
                 <td><Badge variant={apiStatusVariants[request.estado]}>{request.estado}</Badge></td>
                 <td>

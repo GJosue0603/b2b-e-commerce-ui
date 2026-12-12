@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { paths } from '../../../app/router/paths'
 import type { Categoria, Producto } from '../../../domain'
 import type { ProductInput } from '../../../services'
 import { useAppServices } from '../../../app/services'
@@ -152,7 +153,14 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
       render: (product) => (
         <div className="vendor-product-cell">
           <ProductImage product={product} />
-          <div><strong>{product.nombre}</strong><span>{categoryNames.get(product.categoriaId) ?? 'Sin categoría'}</span></div>
+          <div>
+            <strong>
+              {supervision && product.activo && categories.some((category) => category.id === product.categoriaId && category.activo !== false)
+                ? <Link to={paths.productDetail(product.id)}>{product.nombre}</Link>
+                : product.nombre}
+            </strong>
+            <span>{categoryNames.get(product.categoriaId) ?? 'Sin categoría'}</span>
+          </div>
         </div>
       ),
     },

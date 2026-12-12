@@ -1,3 +1,5 @@
+import type { ApiUser } from '../../contracts/users'
+
 export interface ApiCartItem {
   readonly productoId: string
   readonly nombreProducto: string
@@ -8,6 +10,7 @@ export interface ApiCartItem {
 }
 
 export interface ApiCart {
+  readonly usuario?: ApiUser | null
   readonly items: readonly ApiCartItem[]
   readonly total: number
 }
