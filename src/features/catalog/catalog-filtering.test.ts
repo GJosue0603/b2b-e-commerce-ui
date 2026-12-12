@@ -64,7 +64,9 @@ describe('filtrado del catálogo', () => {
 
   it('ordena y pagina sin mutar los productos originales', async () => {
     const services = createMockServices({ latencyMs: 0 })
-    const products = await services.catalog.listProducts()
+    const base = await services.catalog.listProducts()
+    const extra = base.slice(0, 2).map((product) => ({ ...product, id: product.id + '-extra' }))
+    const products = [...base, ...extra]
     const originalOrder = products.map((product) => product.id)
     const result = filterCatalogProducts(products, {
       ...baseFilters,
@@ -72,7 +74,7 @@ describe('filtrado del catálogo', () => {
       sort: 'price-desc',
     })
 
-    expect(result.totalItems).toBe(5)
+    expect(result.totalItems).toBe(7)
     expect(result.totalPages).toBe(2)
     expect(result.currentPage).toBe(2)
     expect(result.items).toHaveLength(1)

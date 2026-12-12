@@ -7,14 +7,14 @@ import { createMockServices } from '../../../mocks/repositories'
 import { renderTestApp } from '../../../test/renderApp'
 import { CatalogPage } from './CatalogPage'
 
-function renderCatalog(initialEntry = '/catalogo') {
+function renderCatalog(initialEntry = '/catalogo', services = createMockServices({ latencyMs: 0 })) {
   const router = createMemoryRouter(
     [{ path: '/catalogo', element: <CatalogPage /> }],
     { initialEntries: [initialEntry] },
   )
 
   render(
-    <AppServicesProvider services={createMockServices({ latencyMs: 0 })}>
+    <AppServicesProvider services={services}>
       <RouterProvider router={router} />
     </AppServicesProvider>,
   )
@@ -22,14 +22,14 @@ function renderCatalog(initialEntry = '/catalogo') {
 }
 
 describe('CatalogPage', () => {
-  it('muestra contador, cuatro cards y paginación', async () => {
+  it('muestra contador, cinco productos sin paginación', async () => {
     renderCatalog()
 
-    expect(await screen.findAllByRole('article')).toHaveLength(4)
+    expect(await screen.findAllByRole('article')).toHaveLength(5)
     expect(screen.getByText('Mostrando 5 productos')).toBeVisible()
     expect(
-      screen.getByRole('navigation', { name: 'Paginación del catálogo' }),
-    ).toBeVisible()
+      screen.queryByRole('navigation', { name: 'Paginación del catálogo' }),
+    ).toBeNull()
   })
 
   it('combina filtros desde la UI y actualiza la URL', async () => {
@@ -49,8 +49,14 @@ describe('CatalogPage', () => {
 
   it('conserva la búsqueda al paginar', async () => {
     const user = userEvent.setup()
-    const router = renderCatalog('/catalogo?q=o')
-    await screen.findByText('Mostrando 5 productos')
+    const services = createMockServices({ latencyMs: 0 })
+    const products = await services.catalog.listProducts()
+    const extra = products.slice(0, 2).map((product) => ({ ...product, id: product.id + '-extra' }))
+    const router = renderCatalog('/catalogo?q=o', {
+      ...services,
+      catalog: { ...services.catalog, listProducts: async () => [...products, ...extra] },
+    })
+    expect(await screen.findAllByRole('article')).toHaveLength(6)
 
     await user.click(screen.getByRole('button', { name: 'Ir a la página 2' }))
 

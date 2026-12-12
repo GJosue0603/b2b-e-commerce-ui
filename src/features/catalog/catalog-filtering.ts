@@ -5,7 +5,7 @@ import {
 } from '../../domain'
 import type { CatalogQuery } from './catalog-query'
 
-export const CATALOG_PAGE_SIZE = 4
+export const CATALOG_PAGE_SIZE = 6
 
 export interface CatalogResult {
   readonly currentPage: number

@@ -13,7 +13,7 @@ import {
   Select,
   Skeleton,
 } from '../../../shared/ui'
-import { filterCatalogProducts } from '../catalog-filtering'
+import { CATALOG_PAGE_SIZE, filterCatalogProducts } from '../catalog-filtering'
 import {
   clearCatalogFilters,
   parseCatalogQuery,
@@ -330,7 +330,7 @@ function CatalogLoading() {
     <div aria-label="Cargando catálogo" className="catalog-loading">
       <Skeleton height="18rem" />
       <div className="catalog-grid">
-        {Array.from({ length: 4 }, (_, index) => (
+        {Array.from({ length: CATALOG_PAGE_SIZE }, (_, index) => (
           <Skeleton height="22rem" key={index} />
         ))}
       </div>
