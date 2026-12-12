@@ -6,6 +6,7 @@ import { paymentsApi } from '../../../api/services/payments'
 import { Alert, EmptyState, Skeleton } from '../../../shared/ui'
 import { formatCRC } from '../../../shared/utils/pricing'
 import { useAuth } from '../../auth/state'
+import { useCartProducts } from '../../cart/hooks/useCartProducts'
 import { useCart } from '../../cart/state'
 import { CheckoutSteps, CheckoutSummary } from '../components'
 import {
@@ -21,6 +22,7 @@ import './checkout-page.css'
 export function ApiCheckoutPage() {
   const { signOut, user } = useAuth()
   const cart = useCart()
+  const productsState = useCartProducts()
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const submitting = useRef(false)
@@ -115,6 +117,11 @@ export function ApiCheckoutPage() {
     savings: 0,
     total: displayTotal,
   }
+  const productById = new Map(
+    productsState.status === 'success'
+      ? productsState.data.map((product) => [product.id, product])
+      : [],
+  )
 
   return (
     <main className="container checkout-page">
@@ -148,7 +155,10 @@ export function ApiCheckoutPage() {
               <ul className="checkout-items">
                 {cart.serverCart.items.map((item) => (
                   <li key={item.productoId}>
-                    <span aria-hidden="true" className="checkout-api-item__placeholder">◇</span>
+                    <CheckoutProductImage
+                      imageUrl={productById.get(item.productoId)?.imagenUrl}
+                      productName={item.nombreProducto}
+                    />
                     <div>
                       <strong>{item.nombreProducto}</strong>
                       <span>Cantidad: {item.cantidad}</span>
@@ -160,13 +170,6 @@ export function ApiCheckoutPage() {
               </ul>
             </section>
           )}
-          {!returnConfigured && <Alert title="Pago bloqueado por configuración" variant="warning">No se iniciará un pago hasta confirmar y configurar en el backend URLs HTTPS PayPal:ReturnUrl y PayPal:CancelUrl que regresen a /pago/resultado.</Alert>}
-          <p className="checkout-api-prerequisite">
-            Para volver a esta pantalla después de PayPal, el backend debe configurar
-            <code> PayPal:ReturnUrl </code> y <code>PayPal:CancelUrl</code> con URLs HTTPS
-            que lleguen a <code>/pago/resultado</code>. El servidor Vite local usa HTTP y no sirve como callback HTTPS.
-          </p>
-          <Link className="checkout-page__back" to={routePatterns.cart}>← Volver al carrito</Link>
         </div>
         <div className="checkout-page__summary-column">
           <CheckoutSummary
@@ -176,11 +179,36 @@ export function ApiCheckoutPage() {
             loading={creating}
             onContinue={() => void startPayment()}
             paymentPath=""
+            continueDisabledMessage={!returnConfigured && !empty
+              ? 'Estamos preparando el regreso seguro desde PayPal. El pago estará disponible cuando este entorno tenga lista la conexión para volver a NexoTech después de aprobar o cancelar.'
+              : undefined}
             totals={totals}
           />
+          <Link className="checkout-summary__back" to={routePatterns.cart}>
+            ← Volver al carrito
+          </Link>
         </div>
       </div>
     </main>
+  )
+}
+
+function CheckoutProductImage({ imageUrl, productName }: {
+  readonly imageUrl?: string
+  readonly productName: string
+}) {
+  const [imageUnavailable, setImageUnavailable] = useState(!imageUrl)
+
+  return imageUnavailable ? (
+    <span aria-hidden="true" className="checkout-api-item__placeholder">◇</span>
+  ) : (
+    <img
+      alt=""
+      className="checkout-api-item__image"
+      onError={() => setImageUnavailable(true)}
+      src={imageUrl}
+      title={productName}
+    />
   )
 }
 

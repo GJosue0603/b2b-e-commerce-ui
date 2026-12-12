@@ -11,6 +11,7 @@ export interface CheckoutSummaryProps {
   readonly loading?: boolean
   readonly onContinue?: () => void
   readonly errorMessage?: string | null
+  readonly continueDisabledMessage?: string
 }
 
 export function CheckoutSummary({
@@ -21,12 +22,13 @@ export function CheckoutSummary({
   loading = false,
   onContinue,
   errorMessage = null,
+  continueDisabledMessage,
 }: CheckoutSummaryProps) {
   return (
-    <aside aria-labelledby="checkout-summary-title" className="checkout-summary">
+    <aside aria-labelledby="checkout-summary-title" className={`checkout-summary${apiMode ? ' checkout-summary--api' : ''}`}>
       <div>
         <h2 id="checkout-summary-title">Resumen de la compra</h2>
-        <span>{apiMode ? 'Referencia del carrito en colones' : 'Montos demostrativos en colones'}</span>
+        <span>{apiMode ? 'Montos en colones' : 'Montos demostrativos en colones'}</span>
       </div>
       <dl>
         <div>
@@ -45,30 +47,38 @@ export function CheckoutSummary({
         </div>
       </dl>
       {errorMessage && <p className="checkout-summary__error" role="alert">{errorMessage}</p>}
-      {onContinue ? (
-        <Button
-          className="checkout-summary__action"
-          disabled={!canContinue || loading}
-          loading={loading}
-          onClick={onContinue}
-          type="button"
-        >
-          {loading ? 'Preparando pago…' : 'Continuar a PayPal'}
-        </Button>
-      ) : canContinue ? (
-        <Link className="checkout-summary__action" to={paymentPath}>
-          Continuar al pago simulado
-        </Link>
-      ) : (
-        <button className="checkout-summary__action" disabled type="button">
-          Continuar al pago simulado
-        </button>
+      <div className="checkout-summary__actions">
+        {onContinue ? (
+          <Button
+            className="checkout-summary__action"
+            disabled={!canContinue || loading}
+            loading={loading}
+            onClick={onContinue}
+            type="button"
+          >
+            {loading ? 'Preparando pago…' : 'Continuar a PayPal'}
+          </Button>
+        ) : canContinue ? (
+          <Link className="checkout-summary__action" to={paymentPath}>
+            Continuar al pago simulado
+          </Link>
+        ) : (
+          <button className="checkout-summary__action" disabled type="button">
+            Continuar al pago simulado
+          </button>
+        )}
+        {continueDisabledMessage && (
+          <div className="checkout-summary__blocked" role="status">
+            <strong>Pago temporalmente no disponible</strong>
+            <p>{continueDisabledMessage}</p>
+          </div>
+        )}
+      </div>
+      {!apiMode && (
+        <small>
+          La autorización será simulada. NexoTech no solicita tarjeta, CVV ni credenciales bancarias en esta demo.
+        </small>
       )}
-      <small>
-        {apiMode
-          ? 'El backend calcula el monto definitivo y el tipo de cambio desde tu carrito. La aprobación ocurre en el sitio seguro de PayPal Sandbox.'
-          : 'La autorización será simulada. NexoTech no solicita tarjeta, CVV ni credenciales bancarias en esta demo.'}
-      </small>
     </aside>
   )
 }

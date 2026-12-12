@@ -21,6 +21,13 @@ vi.mock('./paypal-redirect', async (importOriginal) => {
   return { ...actual, redirectToPayPalApproval: redirectMock }
 })
 
+vi.mock('../cart/hooks/useCartProducts', () => ({
+  useCartProducts: () => ({
+    status: 'success',
+    data: [{ id: 'product-1', imagenUrl: '/images/monitor.jpg' }],
+  }),
+}))
+
 const userId = 'buyer-api-1'
 const idempotencyKey = 'c3c8cd60-23b0-4d37-a657-9710b91b2184'
 const paymentCreated: ApiPaymentCreated = {
@@ -157,8 +164,12 @@ describe('checkout y retorno de pagos API', () => {
     vi.stubGlobal('fetch', fetcher)
     renderPaymentPage('/checkout', 'checkout')
 
-    expect(await screen.findByText(/No se iniciará un pago hasta confirmar/)).toBeVisible()
+    expect(await screen.findByRole('status')).toHaveTextContent('Pago temporalmente no disponible')
+    expect(screen.getByText(/El pago estará disponible cuando este entorno/)).toBeVisible()
+    expect(screen.queryByText(/PayPal:ReturnUrl|servidor Vite local/)).toBeNull()
+    expect(document.querySelector('.checkout-api-item__image')).toHaveAttribute('src', '/images/monitor.jpg')
     expect(screen.getByRole('button', { name: 'Continuar a PayPal' })).toBeDisabled()
+    expect(screen.getByRole('link', { name: '← Volver al carrito' })).toBeVisible()
     expect(fetcher).not.toHaveBeenCalled()
   })
 
