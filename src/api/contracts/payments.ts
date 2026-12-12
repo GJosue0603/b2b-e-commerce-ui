@@ -1,3 +1,5 @@
+import type { ApiUser } from './users'
+
 export interface ApiPaymentCreated {
   readonly pagoId: string
   readonly estado: string
@@ -10,6 +12,7 @@ export interface ApiPaymentCreated {
 }
 
 export interface ApiPaymentCaptured {
+  readonly usuario?: Pick<ApiUser, 'nombre' | 'apellido1' | 'apellido2'> | null
   readonly pagoId: string
   readonly pedidoId: string | null
   readonly capturaPayPalId: string

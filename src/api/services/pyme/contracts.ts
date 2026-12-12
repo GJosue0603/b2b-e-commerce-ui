@@ -1,6 +1,9 @@
+import type { ApiUser } from '../../contracts/users'
+
 export type ApiPymeRequestStatus = 'Pendiente' | 'Aprobada' | 'Rechazada'
 
 export interface ApiPymeRequest {
+  readonly usuario?: ApiUser | null
   readonly id: string | null
   readonly nombreEmpresa: string
   readonly identificacionEmpresa: string

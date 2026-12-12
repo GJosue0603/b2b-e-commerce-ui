@@ -1,3 +1,4 @@
+import type { ApiUser } from '../contracts/users'
 import type { ApiPageQuery } from '../contracts/common'
 import type { Usuario } from '../../domain'
 import { loadApiPage } from '../pagination'
@@ -14,6 +15,16 @@ export function createAdminUsersService(client: ApiClient = apiClient) {
   const usersApi = createUsersApi(client)
 
   return {
+    async setActive(userId: string, activo: boolean) {
+      const result = await client.put<ApiUser, { activo: boolean }>(
+        `usuarios/${encodeURIComponent(userId)}/estado`, { activo },
+      )
+      if (!result || result.id !== userId || result.activo !== activo) {
+        throw new ApiResponseError('No se pudo confirmar el estado de la cuenta.')
+      }
+      return mapApiUser(result)
+    },
+
     async getUserById(
       userId: string,
       options?: ApiRequestOptions,

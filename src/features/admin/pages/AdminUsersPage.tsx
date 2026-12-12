@@ -9,6 +9,7 @@ import {
   Alert,
   Badge,
   Button,
+  ConfirmDialog,
   DropdownSelect,
   EmptyState,
   KpiCard,
@@ -26,7 +27,11 @@ const PAGE_SIZE = 8
 
 export function AdminUsersPage() {
   const { users } = useAppServices()
-  const { authMode, signOut } = useAuth()
+  const { authMode, signOut, user: currentUser } = useAuth()
+  const [pending, setPending] = useState<Usuario | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [changeError, setChangeError] = useState('')
+  const [revision, setRevision] = useState(0)
   const [directory, setDirectory] = useState<readonly Usuario[]>([])
   const [query, setQuery] = useState('')
   const [role, setRole] = useState<RolUsuario | 'todos'>('todos')
@@ -86,7 +91,7 @@ export function AdminUsersPage() {
       active = false
       controller.abort()
     }
-  }, [apiActiveFilter, authMode, page, signOut, users])
+  }, [apiActiveFilter, authMode, page, revision, signOut, users])
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('es')
@@ -97,6 +102,25 @@ export function AdminUsersPage() {
       return matchesRole && matchesActive && matchesText
     })
   }, [activeFilter, directory, query, role])
+
+  const changeStatus = async () => {
+    if (!pending || pending.id === currentUser?.id || saving) return
+    setSaving(true)
+    setChangeError('')
+    try {
+      const updated = await adminUsersApi.setActive(pending.id, !pending.activo)
+      setDirectory((items) => items.map((item) => item.id === updated.id ? updated : item))
+      setPending(null)
+      setLoading(true)
+      if (apiActiveFilter !== 'todos' && directory.length === 1 && page > 1) setPage(page - 1)
+      setRevision((value) => value + 1)
+    } catch (reason) {
+      if (reason instanceof ApiHttpError && reason.status === 401) await signOut()
+      setChangeError('No se pudo cambiar el estado. Verifica los permisos y vuelve a intentarlo.')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const count = (value: RolUsuario) => directory.filter((user) => user.rol === value).length
   const loadUserDetail = async (userId: string) => {
@@ -147,13 +171,29 @@ export function AdminUsersPage() {
           <EmptyState description={query || role !== 'todos' || activeFilter !== 'todos' ? 'Prueba con otros términos, rol o estado.' : 'No hay usuarios en esta página.'} title="No se encontraron usuarios" />
         ) : (
           <div className="admin-table-scroll table-scroll-region" tabIndex={0}><table className="admin-table"><thead><tr><th>Usuario</th><th>Correo electrónico</th><th>Rol</th><th>Estado</th><th>Fecha de creación</th><th>Acciones</th></tr></thead><tbody>
-            {filtered.map((user) => <tr key={user.id}><td><strong>{user.nombre} {user.apellidos}</strong><small>{user.id}</small></td><td>{user.correo}</td><td><Badge variant={user.rol === 'administrador' ? 'neutral' : user.rol === 'vendedor' ? 'primary' : 'success'}>{user.rol.toUpperCase()}</Badge></td><td><Badge variant={user.activo ? 'success' : 'danger'}>{user.activo ? 'Activo' : 'Inactivo'}</Badge></td><td>{formatAdminDate(user.fechaCreacion)}</td><td><Button aria-haspopup="dialog" className="admin-user-detail-trigger" disabled={detailLoading} onClick={() => void loadUserDetail(user.id)} size="sm" variant="secondary">Ver detalle</Button></td></tr>)}
+            {filtered.map((user) => <tr key={user.id}><td><strong>{user.nombre} {user.apellidos}</strong><small>{user.id}</small></td><td>{user.correo}</td><td><Badge variant={user.rol === 'administrador' ? 'neutral' : user.rol === 'vendedor' ? 'primary' : 'success'}>{user.rol.toUpperCase()}</Badge></td><td><Badge variant={user.activo ? 'success' : 'danger'}>{user.activo ? 'Activo' : 'Inactivo'}</Badge></td><td>{formatAdminDate(user.fechaCreacion)}</td><td><div className="admin-user-actions"><Button aria-haspopup="dialog" className="admin-user-detail-trigger" disabled={detailLoading} onClick={() => void loadUserDetail(user.id)} size="sm" variant="secondary">Ver detalle</Button>
+              {authMode === 'api' && currentUser && user.id !== currentUser.id && (
+                <Button size="sm" variant={user.activo ? 'danger' : 'secondary'} aria-haspopup="dialog"
+                  onClick={() => { setChangeError(''); setPending(user) }}>
+                  {user.activo ? 'Inactivar' : 'Activar'}
+                </Button>
+              )}
+            </div></td></tr>)}
           </tbody></table></div>
         )
       )}
       {pageInfo && !loading && !error && (
         <TablePagination currentPage={pageInfo.numeroDePagina} totalItems={pageInfo.cantidadTotalDeItems} totalPages={pageInfo.totalDePaginas} pageSize={PAGE_SIZE} itemLabel="usuarios" label="Paginación de usuarios" onPageChange={(nextPage) => { setLoading(true); setError(undefined); setPage(nextPage) }} />
       )}
+      {pending && <ConfirmDialog open title={pending.activo ? 'Inactivar usuario' : 'Activar usuario'}
+        confirmLabel={pending.activo ? 'Inactivar' : 'Activar'} confirmLoading={saving}
+        destructive={pending.activo} onCancel={() => { if (!saving) setPending(null) }}
+        onConfirm={() => void changeStatus()}>
+        <p>{pending.nombre} {pending.apellidos} ({pending.correo}) {pending.activo
+          ? 'perderá el acceso al sistema. Se conservarán sus pedidos e historial.'
+          : 'podrá volver a iniciar sesión.'}</p>
+        {changeError && <Alert variant="danger">{changeError}</Alert>}
+      </ConfirmDialog>}
       <Modal className="admin-user-detail-modal" description="Información de la cuenta y acceso al sistema." onClose={() => { setDetailUser(null); setDetailError(undefined) }} open={detailLoading || Boolean(detailUser) || Boolean(detailError)} title="Detalle del usuario">
         {detailLoading && <Skeleton height="8rem" />}
         {detailError && <Alert variant="danger">{detailError}</Alert>}

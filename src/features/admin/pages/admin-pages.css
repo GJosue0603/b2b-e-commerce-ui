@@ -401,8 +401,15 @@
   margin-block: var(--space-1) 0;
 }
 
+.admin-user-actions,
 .api-order-detail__actions {
   display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.api-order-detail__actions {
   justify-content: flex-end;
   padding-block-start: var(--space-1);
   border-top: 1px solid var(--color-border);

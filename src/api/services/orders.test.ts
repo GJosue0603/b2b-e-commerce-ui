@@ -70,12 +70,12 @@ describe('servicio HTTP de pedidos', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer admin-token')
   })
 
-  it('rechaza Pagado como destino de transición antes de llamar HTTP', async () => {
+  it('rechaza un estado desconocido como destino de transición antes de llamar HTTP', async () => {
     const fetcher = vi.fn<typeof fetch>()
     const api = createOrdersApi(new ApiClient({ fetcher }))
 
-    // @ts-expect-error Pagado is intentionally outside the update contract.
-    await expect(api.updateAdminOrderStatus('order-1', { estado: 'Pagado' })).rejects.toThrow()
+    // @ts-expect-error Estado fuera del contrato.
+    await expect(api.updateAdminOrderStatus('order-1', { estado: 'Cancelado' })).rejects.toThrow()
     expect(fetcher).not.toHaveBeenCalled()
   })
 })

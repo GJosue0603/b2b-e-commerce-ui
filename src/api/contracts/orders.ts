@@ -1,3 +1,4 @@
+import type { ApiUser } from './users'
 import type { ApiPage } from './common'
 
 export type ApiOrderStatus = 'Pagado' | 'Enviado' | 'Entregado'
@@ -11,6 +12,7 @@ export interface ApiOrderItem {
 
 export interface ApiOrder {
   readonly id: string
+  readonly usuario?: ApiUser | null
   readonly usuarioId: string
   readonly estado: ApiOrderStatus
   readonly items: readonly ApiOrderItem[]
@@ -29,5 +31,6 @@ export interface ApiOrderQuery {
 }
 
 export interface ApiOrderStatusUpdate {
-  readonly estado: 'Enviado' | 'Entregado'
+  readonly estado: ApiOrderStatus
+  readonly estadoAnterior?: ApiOrderStatus
 }

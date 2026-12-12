@@ -77,6 +77,7 @@ describe('integración del carrito', () => {
         return json('Ruta no esperada en la prueba.', 404)
       }
       return json({
+        usuario: { nombre: 'Ana', apellido1: 'García', apellido2: 'Solís' },
         items: quantity ? [{
           productoId: product.id, nombreProducto: product.nombre, cantidad: quantity,
           disponible: true, precioUnitario: 1200, subtotal: 1200 * quantity,
@@ -110,7 +111,8 @@ describe('integración del carrito', () => {
     view.unmount()
     renderTestApp('/carrito')
     expect(await screen.findByRole('spinbutton', { name: `Cantidad de ${product.nombre}` })).toHaveValue(3)
-    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+    expect(screen.getByText('Ana García Solís')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: `Eliminar ${product.nombre} del carrito` }))
     expect(await screen.findByText('Tu carrito está vacío')).toBeVisible()
     expect(mutations.at(-1)).toMatchObject({ method: 'DELETE', path: `/v1/carrito/items/${product.id}` })
   })

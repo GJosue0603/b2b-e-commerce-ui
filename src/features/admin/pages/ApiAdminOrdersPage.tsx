@@ -1,5 +1,7 @@
+import { profileText } from '../../../shared/utils/profile'
+import { TransactionUser } from '../../../shared/ui/TransactionUser'
 import { useEffect, useState } from 'react'
-import type { ApiOrder, ApiOrderPage, ApiOrderStatus, ApiOrderStatusUpdate } from '../../../api/contracts/orders'
+import type { ApiOrder, ApiOrderPage, ApiOrderStatus } from '../../../api/contracts/orders'
 import { ApiHttpError } from '../../../api/http-client'
 import { ordersApi } from '../../../api/services/orders'
 import { Alert, Badge, Button, EmptyState, Select, Skeleton, TablePagination, TextField } from '../../../shared/ui'
@@ -22,12 +24,6 @@ interface OrdersSnapshot {
 
 function isApiOrderStatus(value: string): value is ApiOrderStatus {
   return value === 'Pagado' || value === 'Enviado' || value === 'Entregado'
-}
-
-function nextStatus(order: ApiOrder): ApiOrderStatusUpdate['estado'] | null {
-  if (order.estado === 'Pagado') return 'Enviado'
-  if (order.estado === 'Enviado') return 'Entregado'
-  return null
 }
 
 function formatDate(value: string): string {
@@ -74,15 +70,14 @@ export function ApiAdminOrdersPage() {
   const state: PageState = snapshot?.key === key ? snapshot.state : { status: 'loading' }
   const normalizedQuery = query.trim().toLocaleLowerCase('es')
   const visibleOrders = state.status === 'success'
-    ? state.page.items.filter((order) => !normalizedQuery || `${order.id} ${order.usuarioId} ${order.estado} ${order.esPyme ? 'pyme' : 'regular'}`.toLocaleLowerCase('es').includes(normalizedQuery))
+    ? state.page.items.filter((order) => !normalizedQuery || `${order.id} ${order.usuarioId} ${profileText(order.usuario)} ${order.estado} ${order.esPyme ? 'pyme' : 'regular'}`.toLocaleLowerCase('es').includes(normalizedQuery))
     : []
 
-  const updateOrder = async (order: ApiOrder) => {
-    const target = nextStatus(order)
+  const updateOrder = async (order: ApiOrder, target: ApiOrderStatus) => {
     if (!target || pendingOrderId) return
     setPendingOrderId(order.id)
     try {
-      await ordersApi.updateAdminOrderStatus(order.id, { estado: target })
+      await ordersApi.updateAdminOrderStatus(order.id, { estado: target, estadoAnterior: order.estado })
       setReloadKey((current) => current + 1)
     } catch (reason: unknown) {
       if (isOrderSessionExpired(reason)) await signOut()
@@ -96,10 +91,10 @@ export function ApiAdminOrdersPage() {
   return (
     <section className="admin-page">
       <header className="admin-page__header">
-        <div><h1 className="dashboard-page-title">Supervisión de Pedidos</h1><p>Consulta los pedidos y avanza sus estados permitidos.</p></div>
+        <div><h1 className="dashboard-page-title">Supervisión de Pedidos</h1><p>Consulta los pedidos y actualiza o corrige su estado.</p></div>
       </header>
       <div className="admin-toolbar admin-orders-toolbar">
-        <TextField label="Buscar en esta página" onChange={(event) => setQuery(event.target.value)} placeholder="Número de pedido o ID de usuario" type="search" value={query} />
+        <TextField label="Buscar en esta página" onChange={(event) => setQuery(event.target.value)} placeholder="Pedido, nombre, correo o ID" type="search" value={query} />
         <Select label="Filtrar por estado" onChange={(event) => { const value = event.target.value; setFilter(isApiOrderStatus(value) ? value : ''); setPageNumber(1) }} value={filter}>
           <option value="">Todos los estados</option>
           <option value="Pagado">Pagado</option>
@@ -119,14 +114,14 @@ export function ApiAdminOrdersPage() {
       {state.status === 'success' && visibleOrders.length > 0 && (
         <div className="admin-table-scroll">
           <table className="admin-table admin-orders-table">
-            <thead><tr><th>Pedido</th><th>Fecha</th><th>ID de usuario</th><th>Estado</th><th>Tipo</th><th>Monto CRC</th><th>Acciones</th></tr></thead>
+            <thead><tr><th>Pedido</th><th>Fecha</th><th>Comprador</th><th>Estado</th><th>Tipo</th><th>Monto CRC</th><th>Acciones</th></tr></thead>
             <tbody>
               {visibleOrders.map((order) => {
                 return (
                   <tr key={order.id}>
                     <td><strong>{order.id}</strong></td>
                     <td>{formatDate(order.fechaCreacion)}</td>
-                    <td>{order.usuarioId}</td>
+                    <td><TransactionUser user={order.usuario} fallback={order.usuarioId} /></td>
                     <td><Badge variant={statusVariant(order.estado)}>{order.estado}</Badge></td>
                     <td>{order.esPyme ? 'PYME' : 'Regular'}</td>
                     <td><strong>{formatCRC(order.montoCrc)}</strong></td>
