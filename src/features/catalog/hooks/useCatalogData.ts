@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Categoria, Producto } from '../../../domain'
 import type { AsyncState } from '../../../services'
 import { useCatalogReader } from './useCatalogReader'
+import { CATALOG_PAGE_SIZE } from '../catalog-filtering'
 import type { CatalogQuery } from '../catalog-query'
 import { resolveCatalogDataMode } from './useCatalogReader'
 import { createCatalogApi } from '../../../api/services/catalog'
@@ -27,7 +28,7 @@ export function useCatalogData(filters: CatalogQuery): AsyncState<CatalogData> {
       if (apiMode) {
         const [categories, response] = await Promise.all([
           categoriesPromise,
-          createCatalogApi().listProducts({ activo: true, numeroDePagina: filters.page, cantidadPorPagina: 4, busqueda: filters.query || undefined, categoriaId: filters.categoryId || undefined, gestion: false }, { signal: controller.signal }),
+          createCatalogApi().listProducts({ activo: true, numeroDePagina: filters.page, cantidadPorPagina: CATALOG_PAGE_SIZE, busqueda: filters.query || undefined, categoriaId: filters.categoryId || undefined, gestion: false }, { signal: controller.signal }),
         ])
         if (!response) throw new Error('La API devolvió una página de productos vacía.')
         return { categories, products: response.items.map(mapApiProduct), page: { current: response.numeroDePagina, totalItems: response.cantidadTotalDeItems, totalPages: response.totalDePaginas } }

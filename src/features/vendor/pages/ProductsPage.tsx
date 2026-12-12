@@ -179,39 +179,37 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
         </Badge>
       ),
     },
-    ...(!supervision
-      ? [{
-          id: 'actions',
-          header: 'Acciones',
-          align: 'right' as const,
-          render: (product: Producto) => (
-            <div className="vendor-row-actions">
-              <Button
-                aria-label="Editar"
-                className="vendor-icon-action"
-                onClick={() => { setActionError(null); setActionSuccess(null); setEditingProduct(product) }}
-                size="sm"
-                title="Editar producto"
-                variant="ghost"
-              >
-                <EditIcon />
-              </Button>
-              {(!apiMode || product.activo) && (
-                <Button
-                  aria-label={product.activo ? 'Desactivar' : 'Activar'}
-                  className="vendor-icon-action"
-                  onClick={() => setPendingToggle(product)}
-                  size="sm"
-                  title={product.activo ? 'Desactivar producto' : 'Activar producto'}
-                  variant={product.activo ? 'danger' : 'ghost'}
-                >
-                  <ToggleIcon active={product.activo} />
-                </Button>
-              )}
-            </div>
-          ),
-        }]
-      : []),
+    {
+      id: 'actions',
+      header: 'Acciones',
+      align: 'right',
+      render: (product: Producto) => (
+        <div className="vendor-row-actions">
+          <Button
+            aria-label="Editar"
+            className="vendor-icon-action"
+            onClick={() => { setActionError(null); setActionSuccess(null); setEditingProduct(product) }}
+            size="sm"
+            title="Editar producto"
+            variant="ghost"
+          >
+            <EditIcon />
+          </Button>
+          {(!apiMode || product.activo) && (
+            <Button
+              aria-label={product.activo ? 'Desactivar' : 'Activar'}
+              className="vendor-icon-action"
+              onClick={() => setPendingToggle(product)}
+              size="sm"
+              title={product.activo ? 'Desactivar producto' : 'Activar producto'}
+              variant={product.activo ? 'danger' : 'ghost'}
+            >
+              <ToggleIcon active={product.activo} />
+            </Button>
+          )}
+        </div>
+      ),
+    },
   ]
 
   const confirmToggle = async () => {
@@ -422,7 +420,7 @@ export function ProductsPage({ initialCreateOpen = false, supervision = false }:
               } catch (reason) { throw new Error(mutationError(reason), { cause: reason }) }
             } : undefined}
             productFieldsDisabled={missingManagedPrices}
-            role="vendedor"
+            role={supervision ? 'administrador' : 'vendedor'}
             submitLabel="Guardar cambios"
             wizard
           />

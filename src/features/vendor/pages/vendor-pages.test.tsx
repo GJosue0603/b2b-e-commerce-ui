@@ -94,14 +94,17 @@ describe('gestión de catálogo del Vendedor', () => {
     expect(router.state.location.pathname).toBe('/vendedor/productos')
   })
 
-  it('mantiene la supervisión administrativa en modo lectura', async () => {
+  it('permite editar y desactivar productos desde administración', async () => {
     renderTestApp('/admin/productos', 'administrator')
 
     await screen.findByRole('heading', { name: 'Supervisión de productos' })
     expect(screen.getByRole('button', { name: 'Nuevo producto' })).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Supervisión de productos' }).parentElement?.parentElement).toContainElement(screen.getByRole('button', { name: 'Nuevo producto' }))
-    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Desactivar' })).toBeNull()
+    const [edit] = await screen.findAllByRole('button', { name: 'Editar' })
+    if (!edit) throw new Error('Falta la acción de editar')
+    expect(screen.getAllByRole('button', { name: 'Desactivar' }).length).toBeGreaterThan(0)
+    await userEvent.click(edit)
+    expect(await screen.findByRole('heading', { name: /Editar producto:/ })).toBeVisible()
   })
 
   it('abre y cierra el asistente de creación desde supervisión administrativa', async () => {
@@ -221,7 +224,10 @@ describe('gestión de catálogo del Vendedor', () => {
     expect(screen.getByRole('button', { name: 'Nueva categoría' })).toBeVisible()
   })
 
-  it('usa la lista gestionada de productos en API y habilita las mutaciones existentes', async () => {
+  it.each([
+    ['/admin/productos', 'administrator', true],
+    ['/vendedor/productos', 'seller', false],
+  ] as const)('gestiona productos con API en %s según los precios disponibles', async (path, role, hasPrices) => {
     const user = userEvent.setup()
     vi.stubEnv('VITE_API_BASE_URL', '/v1')
     vi.stubEnv('VITE_CATALOG_DATA_MODE', 'api')
@@ -239,6 +245,7 @@ describe('gestión de catálogo del Vendedor', () => {
       descripcion: 'Producto devuelto por la API',
       categoria: category,
       precioAplicable: 10000,
+      ...(hasPrices ? { precioRegular: 10000, precioPyme: 8500 } : {}),
       existencias: 3,
       disponible: true,
       imagenes: [{ id: '507f1f77bcf86cd799439014', url: '/images/api/producto.jpg' }],
@@ -260,14 +267,19 @@ describe('gestión de catálogo del Vendedor', () => {
         )
       },
     )
-    const { router } = renderTestApp('/vendedor/productos', 'seller')
+    const { router } = renderTestApp(path, role)
 
     expect(await screen.findByText('Producto académico API')).toBeVisible()
     expect(screen.queryByText('Teclado mecánico inalámbrico')).toBeNull()
     expect(screen.getByRole('button', { name: 'Nuevo producto' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Editar' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Desactivar' })).toBeVisible()
-    expect(screen.getAllByText('—')).toHaveLength(2)
+    if (hasPrices) {
+      expect(screen.getByText('₡10.000')).toBeVisible()
+      expect(screen.getByText('₡8.500')).toBeVisible()
+    } else {
+      expect(screen.getAllByText('—')).toHaveLength(2)
+    }
     expect(
       fetcher.mock.calls.some(
         ([input]) =>
@@ -277,11 +289,27 @@ describe('gestión de catálogo del Vendedor', () => {
 
     await user.click(screen.getByRole('button', { name: 'Editar' }))
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    if (hasPrices) {
+      const regular = screen.getByLabelText('Precio regular (₡)*')
+      expect(regular).toHaveValue(10000)
+      expect(screen.getByLabelText('Precio PYME (₡)*')).toHaveValue(8500)
+      await user.clear(regular)
+      await user.type(regular, '11000')
+    }
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(screen.getByRole('img', { name: 'Imagen actual' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Retirar' })).toBeVisible()
     const saveButton = screen.getByRole('button', { name: 'Guardar cambios' })
+    if (hasPrices) {
+      await user.click(saveButton)
+      expect(await screen.findByText('Los cambios del producto se guardaron correctamente.')).toBeVisible()
+      const update = fetcher.mock.calls.find(([, init]) => init?.method === 'PUT')
+      expect(JSON.parse(String(update?.[1]?.body))).toMatchObject({
+        precioRegular: 11000, precioPyme: 8500, existencias: null,
+      })
+      return
+    }
     expect(saveButton).toBeDisabled()
     await user.click(saveButton)
     expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
